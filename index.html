@@ -10,7 +10,22 @@
 <link rel="stylesheet" href="style.css?v=3">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="./icons/icon-192.png">
-<meta name="apple-mobile-web-app-title" content="Mauro & Lucy">
+<meta name="apple-mobile-web-app-title" content="Mauro & Lucy"><script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+<script>
+window.OneSignalDeferred = window.OneSignalDeferred || [];
+OneSignalDeferred.push(async function(OneSignal) {
+  await OneSignal.init({
+    appId: "6484e331-51bf-44e1-a6b9-bc06f8587e10",
+    serviceWorkerPath: "/mauro-lucy-app/push/onesignal/OneSignalSDKWorker.js",
+    serviceWorkerParam: {
+      scope: "/mauro-lucy-app/push/onesignal/"
+    },
+    notifyButton: {
+      enable: true
+    }
+  });
+});
+</script>
 </head>
 <body>
 
