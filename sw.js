@@ -1,6 +1,5 @@
 
-const CACHE_NAME = "mauro-lucy-v1";
-
+const CACHE_NAME = "mauro-lucy-v2";
 const FILES = [
     "./",
     "./index.html",
