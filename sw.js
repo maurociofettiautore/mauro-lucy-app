@@ -1,39 +1,101 @@
+const CACHE_NAME = "mauro-lucy-v3";
 
-const CACHE_NAME = "mauro-lucy-v2";
 const FILES = [
     "./",
     "./index.html",
     "./style.css",
     "./app.js",
-    "./manifest.json"
+    "./manifest.json",
+    "./lucy.html",
+    "./revolution.html",
+    "./abyss.html",
+    "./fascicolo.html",
+    "./eris.html",
+    "./manga.html"
 ];
 
 self.addEventListener("install", event => {
     event.waitUntil(
         caches.open(CACHE_NAME)
             .then(cache => cache.addAll(FILES))
+            .then(() => self.skipWaiting())
     );
-    self.skipWaiting();
 });
 
 self.addEventListener("activate", event => {
     event.waitUntil(
-        caches.keys().then(keys =>
-            Promise.all(
-                keys.filter(key => key !== CACHE_NAME)
+        caches.keys()
+            .then(keys => Promise.all(
+                keys
+                    .filter(key =>
+                        key.startsWith("mauro-lucy-") &&
+                        key !== CACHE_NAME
+                    )
                     .map(key => caches.delete(key))
-            )
-        ).then(() => self.clients.claim())
+            ))
+            .then(() => self.clients.claim())
     );
 });
 
 self.addEventListener("fetch", event => {
-    if (event.request.method !== "GET") return;
-    if (new URL(event.request.url).origin !== self.location.origin) return;
+
+    const request = event.request;
+    const url = new URL(request.url);
+
+    if (request.method !== "GET") return;
+
+    if (url.origin !== self.location.origin) return;
+
+    if (!url.href.startsWith(self.registration.scope)) return;
 
     event.respondWith(
-        fetch(event.request).catch(() =>
-            caches.match(event.request)
-        )
+        (async () => {
+
+            const cache = await caches.open(CACHE_NAME);
+
+            try {
+
+                const response = await fetch(request, {
+                    cache: "no-cache"
+                });
+
+                if (response.ok) {
+                    try {
+                        await cache.put(
+                            request,
+                            response.clone()
+                        );
+                    } catch (error) {
+                        console.warn("Cache:", error);
+                    }
+                }
+
+                return response;
+
+            } catch (error) {
+
+                const cached = await cache.match(request);
+
+                if (cached) return cached;
+
+                if (request.mode === "navigate") {
+                    const home = await cache.match("./index.html");
+                    if (home) return home;
+                }
+
+                return new Response(
+                    "Connessione Internet non disponibile.",
+                    {
+                        status: 503,
+                        headers: {
+                            "Content-Type": "text/plain; charset=utf-8"
+                        }
+                    }
+                );
+
+            }
+
+        })()
     );
+
 });
