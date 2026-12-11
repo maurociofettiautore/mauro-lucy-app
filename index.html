@@ -20,9 +20,14 @@ OneSignalDeferred.push(async function(OneSignal) {
     serviceWorkerParam: {
       scope: "/mauro-lucy-app/push/onesignal/"
     },
-    notifyButton: {
-      enable: true
-    }
+  notifyButton: {
+  enable: true,
+  position: "bottom-right",
+  offset: {
+    bottom: "85px",
+    right: "15px"
+  }
+}
   });
 });
 </script>
