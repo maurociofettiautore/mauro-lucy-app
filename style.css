@@ -196,3 +196,31 @@ footer {
         font-size: 48px;
     }
 }
+.worlds {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 20px;
+}
+
+.world {
+    padding: 25px 20px;
+    text-align: center;
+    min-height: 0;
+}
+
+.world img {
+    width: 100%;
+    max-width: 250px !important;
+    height: 220px;
+    object-fit: contain;
+    margin: 0 auto 15px !important;
+}
+
+.world h3 {
+    margin: 10px 0;
+    font-size: 24px;
+}
+
+.world p {
+    margin: 10px 0 0;
+}
