@@ -224,3 +224,20 @@ footer {
 .world p {
     margin: 10px 0 0;
 }
+
+/* Mauro & Lucy — identità editoriale */
+:root{--ml-gold:#e5c785;--ml-red:#ad2638;--ml-ivory:#eee4d3}
+body{font-family:Georgia,"Times New Roman",serif;color:var(--ml-ivory)}
+body h1,body h2,body h3,body h4{font-family:Georgia,"Times New Roman",serif!important;color:var(--ml-gold)!important;line-height:1.3;text-shadow:0 2px 8px #0006}
+body h2{letter-spacing:.035em}body p{color:var(--ml-ivory);line-height:1.7}
+body header p,body .featured span,body .stato,body .book-status,body .book-volume{color:var(--ml-gold)!important}
+body .button,body .book-action,body .book-close,body nav a{background:#090909!important;color:var(--ml-gold)!important;border:1px solid var(--ml-red)!important;border-radius:9px;font-family:Georgia,"Times New Roman",serif!important;font-weight:600;letter-spacing:.025em;transition:box-shadow .2s,border-color .2s,background .2s}
+body .button:hover,body .book-action:hover,body .book-close:hover,body nav a:hover{background:#1b090c!important;border-color:#ef5264!important;box-shadow:0 0 14px #b51c394d}
+body nav{gap:4px;border-top:1px solid var(--ml-red)!important;padding:10px 5px;padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+body nav a{flex:1;min-width:0;text-align:center;padding:11px 3px;font-size:clamp(10px,2.7vw,13px)}
+body a.world{border:1px solid var(--ml-red)!important;background:#101010!important}
+body a.world:hover{box-shadow:0 0 18px #b51c394d}
+body .book-dialog{border-color:var(--ml-red)!important}
+body .book-card h3{color:var(--ml-gold)!important}
+body a:focus-visible,body button:focus-visible{outline:2px solid var(--ml-gold);outline-offset:3px}
+body .cover-link{background:transparent!important;border:0!important}
