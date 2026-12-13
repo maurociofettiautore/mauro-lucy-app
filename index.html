@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#090909">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Mauro & Lucy | Official App</title>
-<link rel="stylesheet" href="style.css?v=50">
+<link rel="stylesheet" href="style.css?v=53">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="./icons/icon-192.png">
 <meta name="apple-mobile-web-app-title" content="Mauro & Lucy"><script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
@@ -31,6 +31,17 @@ OneSignalDeferred.push(async function(OneSignal) {
   });
 });
 </script>
+<style id="biblioteca-home">
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(#0005,#0007),url('./images/biblioteca.png') center center/cover no-repeat;pointer-events:none}
+body{isolation:isolate;background:#090909}
+body header{background:linear-gradient(#090909b8,#09090950)}
+body main{position:relative}
+body main section{background:#09090965;border-radius:18px;padding:18px}
+body a.world{background:linear-gradient(180deg,#383838c9,#101010d9 24%,#030303d9 25%,#090909e8)!important}
+body .featured{background:linear-gradient(135deg,#300008d9,#090909d9)}
+body footer{background:#090909b8}
+@media(min-width:768px){body::before{background-size:auto 100%,auto 100%;background-size:cover,contain;background-color:#090909}}
+</style>
 </head>
 <body>
 
