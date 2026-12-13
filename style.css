@@ -252,3 +252,8 @@ body h1,body h2,body h3{letter-spacing:.045em}
 body .world,body a.world,body .book-card,body .abyss-books article{background:radial-gradient(ellipse at 50% 0%,#ffffff19 0%,transparent 45%),linear-gradient(180deg,#202020 0%,#101010 25%,#030303 52%,#090909 85%,#171717 100%)!important;border:1px solid #922437!important;border-radius:22px!important;box-shadow:inset 0 2px 2px #ffffff25,inset 0 -3px 7px #000,inset 2px 0 5px #ffffff09,0 7px 18px #0009!important;transition:transform .2s,box-shadow .2s}
 body .world:hover,body .abyss-books article:hover{box-shadow:inset 0 2px 3px #ffffff35,0 0 18px #b52a3e55,0 7px 18px #0009!important}
 body .world img,body .abyss-books article img{filter:drop-shadow(0 5px 8px #0009)}
+
+/* Riflesso vetro bombato, senza coprire le immagini */
+body .world,body .abyss-books article{background:radial-gradient(ellipse 95% 35% at 50% 0%,#ffffff42,transparent 95%),linear-gradient(180deg,#383838 0%,#181818 23%,#050505 24%,#030303 75%,#191919 100%)!important;box-shadow:inset 0 2px 2px #ffffff65,inset 0 -3px 8px #000,0 8px 20px #000a!important}
+body .world,body .abyss-books article{position:relative}
+body .world::before,body .abyss-books article::before{content:"";position:absolute;top:3px;left:8%;right:8%;height:12px;border-radius:50%;background:linear-gradient(180deg,#ffffff65,transparent);pointer-events:none}
