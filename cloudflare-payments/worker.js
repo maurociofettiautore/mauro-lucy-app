@@ -9,6 +9,14 @@ export default {
     const headers = {"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Vary":"Origin"};
     if(request.headers.get("Origin")===origin) Object.assign(headers,{"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Methods":"GET, POST, OPTIONS","Access-Control-Allow-Headers":"Content-Type, Authorization"});
     const json=(data,status=200)=>Response.json(data,{status,headers});
+    if(request.method==="GET" && url.pathname==="/commerce/status"){
+      try {
+        if(!env.DB) return json({databaseConnected:false,schemaReady:false,paymentsEnabled:false},503);
+        const result=await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('customers','orders','entitlements','book_assets')").all();
+        const schemaReady=result.results.length===4;
+        return json({databaseConnected:true,schemaReady,mode:"sandbox",paymentsEnabled:false},schemaReady?200:503);
+      } catch { return json({databaseConnected:false,schemaReady:false,paymentsEnabled:false},503); }
+    }
     if(request.method==="OPTIONS") return new Response(null,{status:204,headers});
     // Sandbox authentication probe. Never expose credentials or access tokens.
     if(request.method==="GET" && url.pathname==="/paypal/status"){
