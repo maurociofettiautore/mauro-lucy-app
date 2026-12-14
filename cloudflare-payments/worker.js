@@ -17,6 +17,7 @@ export default {
         return json({databaseConnected:true,schemaReady,mode:"sandbox",paymentsEnabled:false},schemaReady?200:503);
       } catch { return json({databaseConnected:false,schemaReady:false,paymentsEnabled:false},503); }
     }
+    if(request.method==="GET"&&url.pathname==="/commerce/config") return json({googleClientId:env.GOOGLE_CLIENT_ID||null,mode:"sandbox",paymentsEnabled:false});
     if(request.method==="OPTIONS") return new Response(null,{status:204,headers});
     // Sandbox authentication probe. Never expose credentials or access tokens.
     if(request.method==="GET" && url.pathname==="/paypal/status"){
