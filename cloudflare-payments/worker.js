@@ -45,15 +45,20 @@ export default {
         const identity=await verification.json();
         if(identity.aud!==env.GOOGLE_CLIENT_ID||!["accounts.google.com","https://accounts.google.com"].includes(identity.iss)||!identity.sub||Number(identity.exp)<=Date.now()/1000) return json({error:"Invalid identity"},401);
         const customer="google:"+identity.sub;
+        const isAdmin=Boolean(env.ADMIN_EMAIL)&&String(identity.email_verified)==="true"&&String(identity.email||"").toLowerCase()===env.ADMIN_EMAIL.trim().toLowerCase()&&String(identity.email||"").toLowerCase().endsWith("@gmail.com");
+        if(request.method==="GET"&&url.pathname==="/commerce/sandbox/me") return json({role:isAdmin?"admin":"customer",mode:"sandbox",paymentsEnabled:false});
+
         await env.DB.prepare("INSERT OR IGNORE INTO customers(id,auth_subject,created_at) VALUES(?,?,?)").bind(customer,customer,Date.now()).run();
         if(request.method==="GET"&&url.pathname==="/commerce/sandbox/access"){
           const raw=url.searchParams.get("book");
           if(raw===null||!/^(0|[1-9][0-9]*)$/.test(raw)||!titles[Number(raw)]) return json({error:"Invalid book"},400);
+          if(isAdmin) return json({mode:"sandbox",bookId:Number(raw),authorized:true,role:"admin",expiresAt:null,contentAvailable:false,paymentsEnabled:false});
           const now=Date.now();
           const grant=await env.DB.prepare("SELECT e.expires_at FROM entitlements e JOIN orders o ON o.id=e.order_id AND o.customer_id=e.customer_id AND o.book_id=e.book_id AND o.environment=e.environment WHERE e.customer_id=? AND e.book_id=? AND e.environment='sandbox' AND o.status='completed' AND e.revoked_at IS NULL AND e.starts_at<=? AND (e.expires_at IS NULL OR e.expires_at>?) ORDER BY e.expires_at IS NULL DESC,e.expires_at DESC LIMIT 1").bind(customer,Number(raw),now,now).first();
           return json({mode:"sandbox",bookId:Number(raw),authorized:Boolean(grant),expiresAt:grant?.expires_at??null,contentAvailable:false,paymentsEnabled:false},grant?200:403);
         }
         if(request.method==="GET"&&url.pathname==="/commerce/sandbox/library"){
+          if(isAdmin) return json({mode:"sandbox",role:"admin",books:titles.map((title,book_id)=>({book_id,title,expires_at:null})),paymentsEnabled:false});
           const result=await env.DB.prepare("SELECT book_id,starts_at,expires_at FROM entitlements WHERE customer_id=? AND environment='sandbox' AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at>?)").bind(customer,Date.now()).all();
           return json({mode:"sandbox",books:result.results.map(x=>({...x,title:titles[x.book_id]})),paymentsEnabled:false});
         }
