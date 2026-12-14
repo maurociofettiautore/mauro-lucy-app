@@ -1,9 +1,12 @@
+import {gmailAdmin} from "./gmail-admin.js";
 // Payment foundation: quotes only; no charges or access grants.
 const prices = Object.freeze({7:99,15:149,30:199,60:299});
 const titles = Object.freeze(["L’ombra che nessuno vede","The Keys of Fifth Street","I segreti oscuri della reginetta","MONIQUE","JIKININKI – La speziale dei morti","Jeffrey Dahmer","Al Capone","Lizzie Borden","Ed Gein","Hello Kitty"]);
 const origin = "https://maurociofettiautore.github.io";
 export default {
   async fetch(request, env) {
+    const adminResponse = await gmailAdmin(request, env);
+    if (adminResponse) return adminResponse;
     const url = new URL(request.url);
     const headers = {"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Vary":"Origin"};
     if(request.headers.get("Origin")===origin) Object.assign(headers,{"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Methods":"GET, POST, OPTIONS","Access-Control-Allow-Headers":"Content-Type, Authorization"});
