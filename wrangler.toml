@@ -3,3 +3,11 @@ name = "mauro-lucy-payments"
 main = "cloudflare-payments/worker.js"
 compatibility_date = "2026-12-01"
 workers_dev = true
+
+[vars]
+PAYPAL_SANDBOX_ORDERS = "true"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "mauro-lucy-commerce"
+database_id = "1a69dda4-4f9f-4a57-8629-2f69d85297a1"
