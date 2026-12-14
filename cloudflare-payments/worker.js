@@ -6,7 +6,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const headers = {"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Vary":"Origin"};
-    if(request.headers.get("Origin")===origin) Object.assign(headers,{"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Methods":"GET, OPTIONS","Access-Control-Allow-Headers":"Content-Type, Authorization"});
+    if(request.headers.get("Origin")===origin) Object.assign(headers,{"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Methods":"GET, POST, OPTIONS","Access-Control-Allow-Headers":"Content-Type, Authorization"});
     const json=(data,status=200)=>Response.json(data,{status,headers});
     if(request.method==="OPTIONS") return new Response(null,{status:204,headers});
     // Sandbox authentication probe. Never expose credentials or access tokens.
@@ -23,6 +23,24 @@ export default {
         const connected=Boolean(result?.access_token);
         return json({mode:"sandbox",connected,paymentsEnabled:false},connected?200:503);
       } catch { return json({mode:"sandbox",connected:false,paymentsEnabled:false},503); }
+    }
+
+    // Isolated sandbox order creation; no capture or entitlement grants.
+    if(request.method==="POST" && url.pathname==="/paypal/sandbox/orders"){
+      if(env.PAYPAL_SANDBOX_ORDERS!=="true") return json({error:"Sandbox order testing disabled"},403);
+      if(request.headers.get("Origin")!==origin) return json({error:"Origin not allowed"},403);
+      try {
+        const {bookId,days}=await request.json();
+        if(!Number.isInteger(bookId)||!titles[bookId]||!Number.isInteger(days)||!Object.hasOwn(prices,days)) return json({error:"Invalid rental"},400);
+        const tokenResponse=await fetch("https://api-m.sandbox.paypal.com/v1/oauth2/token",{method:"POST",headers:{"Authorization":"Basic "+btoa(env.PAYPAL_CLIENT_ID+":"+env.PAYPAL_CLIENT_SECRET),"Content-Type":"application/x-www-form-urlencoded"},body:"grant_type=client_credentials",signal:AbortSignal.timeout(10000)});
+        if(!tokenResponse.ok) return json({error:"Sandbox authentication failed"},502);
+        const {access_token}=await tokenResponse.json();
+        const amount=(prices[days]/100).toFixed(2);
+        const response=await fetch("https://api-m.sandbox.paypal.com/v2/checkout/orders",{method:"POST",headers:{"Authorization":"Bearer "+access_token,"Content-Type":"application/json","PayPal-Request-Id":crypto.randomUUID()},body:JSON.stringify({intent:"CAPTURE",purchase_units:[{description:titles[bookId]+" - "+days+" days",amount:{currency_code:"EUR",value:amount}}]}),signal:AbortSignal.timeout(10000)});
+        if(!response.ok) return json({error:"Sandbox order creation failed"},502);
+        const order=await response.json();
+        return json({mode:"sandbox",orderId:order.id,status:order.status,amount,currency:"EUR",paymentsEnabled:false},201);
+      } catch { return json({error:"Sandbox request failed"},400); }
     }
     if(request.method==="GET" && ["/","/health"].includes(url.pathname)) return json({service:"mauro-lucy-payments",status:"ok",paymentsEnabled:false,mode:"quotes-only"});
     if(request.method==="GET" && url.pathname==="/catalog") return json({currency:"EUR",rentals:prices,titles:titles.map((title,id)=>({id,title})),paymentsEnabled:false});
