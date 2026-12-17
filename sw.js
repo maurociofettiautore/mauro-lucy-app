@@ -1,4 +1,4 @@
-const CACHE_NAME = "mauro-lucy-v3";
+const CACHE_NAME = "mauro-lucy-v4";
 
 const FILES = [
     "./",
@@ -48,6 +48,9 @@ self.addEventListener("fetch", event => {
 
     if (!url.href.startsWith(self.registration.scope)) return;
 
+    // Cache only explicitly public static assets; never cache private responses.
+    if (request.headers.has("Authorization") || url.search || !FILES.some(file => new URL(file, self.registration.scope).href === url.href)) return;
+
     event.respondWith(
         (async () => {
 
@@ -59,7 +62,7 @@ self.addEventListener("fetch", event => {
                     cache: "no-cache"
                 });
 
-                if (response.ok) {
+                if (response.ok && !/private|no-store|no-cache/i.test(response.headers.get("Cache-Control") || "")) {
                     try {
                         await cache.put(
                             request,
