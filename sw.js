@@ -1,4 +1,4 @@
-const CACHE_NAME = "mauro-lucy-v6";
+const CACHE_NAME = "mauro-lucy-v7";
 
 const FILES = [
     "./",
@@ -10,6 +10,15 @@ const FILES = [
     "./revolution.html",
     "./abyss.html",
     "./covers/abyss/paziente-zero.webp",
+    "./covers/abyss/fabbrica-del-dolore.webp",
+    "./covers/abyss/jikininki.webp",
+    "./covers/abyss/santuario-dei-vivi.webp",
+    "./covers/abyss/il-confessore.webp",
+    "./covers/abyss/somnia.webp",
+    "./covers/abyss/poveglia.webp",
+    "./covers/abyss/wendigo.webp",
+    "./covers/abyss/carnivora.webp",
+    "./covers/abyss/exorcism.webp",
     "./fascicolo.html",
     "./eris.html",
     "./manga.html"
