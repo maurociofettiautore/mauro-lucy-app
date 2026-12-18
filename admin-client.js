@@ -1,0 +1,53 @@
+import {endpoint,v2Supported} from './commerce-client.js';
+const config=await v2Supported();
+if(!config){await import('./admin-legacy.js');}
+else {
+  try {
+    const [{auth},sdk]=await Promise.all([import('./firebase-config.js'),import('https://www.gstatic.com/firebasejs/13.5.0/firebase-auth.js')]);
+    start(auth,sdk);
+  }catch{document.getElementById('admin-status').textContent='Servizio account non disponibile. Accesso negato.';}
+}
+function start(auth,sdk){
+  const $=id=>document.getElementById(id),form=$('library-admin-form'),status=$('library-admin-status');
+  let generation=0,admin=false,user=null;
+  $('admin-login').innerHTML='<a href="./index.html#account">Accedi dalla Home</a> <button id="admin-google">Accedi con Google</button>';
+  $('admin-google').onclick=()=>sdk.signInWithPopup(auth,new sdk.GoogleAuthProvider()).catch(()=>{$('admin-status').textContent='Accesso Google non riuscito. Riprova dalla Home.'});
+  $('admin-logout').onclick=()=>sdk.signOut(auth);
+  const call=(path,body)=>endpoint('/commerce/v2/'+path,{user,body});
+  function lock(message){admin=false;$('admin-panel').hidden=true;$('admin-login').hidden=false;$('admin-logout').hidden=true;$('library-admin-inventory').replaceChildren();form.reset();$('admin-status').textContent=message;}
+  async function load(){
+    const seq=generation;
+    const me=await call('me');
+    if(seq!==generation)return;
+    if(me.role!=='admin'){lock('Accesso riservato agli amministratori.');return;}
+    admin=true;$('admin-panel').hidden=false;$('admin-login').hidden=true;$('admin-logout').hidden=false;$('admin-status').textContent='Amministratore verificato · biblioteca sandbox';
+    $('library-admin').hidden=false;$('library-admin-setup').hidden=me.ready;form.hidden=!me.ready;
+    status.textContent=me.ready?'Archivio biblioteca inizializzato.':'Inizializza l’archivio aggiuntivo per i prologhi, i testi e gli abbonamenti di prova.';
+    if(!me.ready)return;
+    const data=await call('admin/catalog');if(seq!==generation)return;
+    const select=$('library-admin-book'),value=select.value,inventory=$('library-admin-inventory');select.replaceChildren();inventory.replaceChildren();
+    for(const b of data.books){
+      const option=document.createElement('option');option.value=b.id;option.textContent=b.title;select.append(option);
+      const p=document.createElement('p');p.textContent=b.title+' — '+(b.assets.length?b.assets.map(a=>({full:'integrale privato',prologue:'prologo pubblico',demo:'demo'}[a.kind])).join(', '):'nessun testo caricato');inventory.append(p);
+    }
+    if([...select.options].some(o=>o.value===value))select.value=value;
+  }
+  sdk.onAuthStateChanged(auth,account=>{generation++;user=account;lock(account?'Verifica ruolo…':'Accedi con l’account amministratore.');if(user)load().catch(()=>lock('Verifica non riuscita. Accesso negato.'));});
+  $('library-admin-setup').onclick=async()=>{if(!admin)return;const b=$('library-admin-setup');b.disabled=true;try{await call('admin/setup',{});await load();}catch(e){status.textContent=e.message;}finally{b.disabled=false;}};
+  form.onsubmit=async e=>{
+    e.preventDefault();if(!admin||!form.reportValidity())return;
+    const file=$('library-admin-file').files[0],kind=$('library-admin-kind').value,bookId=Number($('library-admin-book').value),seq=generation;
+    const b=form.querySelector('button[type=submit]');b.disabled=true;
+    try{
+      if(!file||file.size>1500000)throw Error('Seleziona un file di testo fino a 1,5 MB.');
+      const text=await file.text();if(seq!==generation)return;
+      await call('admin/text',{bookId,kind,text,confirm:true});if(seq!==generation)return;
+      form.reset();await load();status.textContent=kind==='prologue'?'Prologo pubblicato e leggibile gratuitamente.':'Testo salvato nell’archivio privato.';
+    }catch(e){if(seq===generation)status.textContent=e.message;}
+    finally{b.disabled=false;}
+  };
+  $('library-admin-unpublish').onclick=async()=>{
+    if(!admin||!confirm('Rimuovere il prologo pubblico del titolo selezionato?'))return;
+    try{await call('admin/unpublish',{bookId:Number($('library-admin-book').value),kind:'prologue',confirm:true});await load();status.textContent='Prologo rimosso.';}catch(e){status.textContent=e.message;}
+  };
+}

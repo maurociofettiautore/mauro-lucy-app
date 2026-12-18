@@ -1,0 +1,135 @@
+import {endpoint,v2Supported,approvalLink} from './commerce-client.js';
+
+const config=await v2Supported();
+if(!config){await import('./library-legacy.js');}
+else {
+  let modules;
+  try {modules=await Promise.all([import('./firebase-config.js'),import('https://www.gstatic.com/firebasejs/13.5.0/firebase-auth.js')]);}
+  catch {document.getElementById('personale').textContent='Servizio account non disponibile. Riprova.';}
+  if(modules) start(modules[0].auth,modules[1],config);
+}
+
+function start(auth,sdk,config) {
+  const $=id=>document.getElementById(id);
+  const panel=$('personale'), member=$('membership'), cards=[...document.querySelectorAll('article[data-title]')];
+  let user=null,role='',membership=null,owned=[],ready=config.ready,publicBooks=[],generation=0;
+  let checkoutBusy=false;
+  panel.innerHTML='<h2>La mia libreria</h2><p id="account-status" role="status">Verifica account in corso…</p><div id="library-login"><a href="./index.html#account">Accedi o registrati nella Home</a> <button id="library-google">Accedi con Google</button></div><button id="account-logout" hidden>Esci</button><button id="library-refresh" hidden>Aggiorna biblioteca</button><div id="owned-books"></div>';
+  member.hidden=false;
+  const call=(path,body,account=user)=>endpoint(path,{user:account,body});
+  const label=plan=>config.plans[plan]?.title||plan;
+  const date=value=>value?new Date(value).toLocaleDateString('it-IT'):'senza scadenza';
+  function text(el,message){el.textContent=message;}
+  function sessionValid(expected){return generation===expected;}
+  function renderPlans(){
+    text($('membership-status'),!ready?'Archivio abbonamenti da inizializzare.':!user?'Accedi con il tuo account per sottoscrivere un piano di prova.':membership?'Piano di prova attivo: '+label(membership.plan)+' · '+date(membership.expires_at):role==='admin'?'Amministratore: puoi provare un abbonamento senza modificare il tuo ruolo.':'Nessun piano di prova attivo.');
+    const container=$('membership-plans');container.replaceChildren();
+    for(const [key,p] of Object.entries(config.plans)){
+      const article=document.createElement('div');article.className='panel plan-card';article.style.cssText='border:1px solid #92232b;border-radius:12px;padding:14px;background:#171717';
+      const name=document.createElement('h3');name.textContent=p.title;
+      const price=document.createElement('p');price.textContent=(p.cents/100).toLocaleString('it-IT',{style:'currency',currency:'EUR'})+' · '+(p.months===null?'A vita':p.months===1?'1 mese':p.months+' mesi');
+      const b=document.createElement('button');b.textContent='Prova con PayPal';b.disabled=!ready||Boolean(membership)||checkoutBusy;b.onclick=()=>beginPlan(key,b);
+      article.append(name,price,b);container.append(article);
+    }
+  }
+  async function beginPlan(key,b){
+    if(!user){panel.scrollIntoView({behavior:'smooth'});return;}
+    if(checkoutBusy)return;
+    const seq=generation;checkoutBusy=true;b.disabled=true;
+    try{
+      const data=await call('/commerce/v2/plan/order',{plan:key});
+      if(!sessionValid(seq))return;
+      const holder=$('membership-pending');holder.replaceChildren(approvalLink(data.approvalUrl));
+      const confirm=document.createElement('button');confirm.textContent='Conferma dopo l’approvazione';confirm.onclick=()=>capturePlan(data.orderId,confirm);holder.append(confirm);
+    }catch(e){if(sessionValid(seq))text($('membership-status'),e.message);}
+    finally{checkoutBusy=false;if(sessionValid(seq))b.disabled=Boolean(membership);}
+  }
+  async function capturePlan(orderId,button){
+    const seq=generation;button.disabled=true;
+    try{await call('/commerce/v2/plan/capture',{orderId});if(!sessionValid(seq))return;await refresh();}
+    catch(e){if(sessionValid(seq))text($('membership-status'),e.message);button.disabled=false;}
+  }
+  async function pendingPlans(){
+    const seq=generation,holder=$('membership-pending');holder.replaceChildren();
+    if(!user||!ready||membership)return;
+    const data=await call('/commerce/v2/plan/pending');if(!sessionValid(seq))return;
+    if(data.orders.length){const p=document.createElement('p');p.textContent='Ordini di prova in attesa di conferma';holder.append(p);}
+    for(const order of data.orders){
+      const b=document.createElement('button');b.textContent='Conferma '+label(order.plan)+' · '+date(order.created_at);b.onclick=()=>capturePlan(order.paypal_order_id,b);holder.append(b);
+    }
+  }
+  async function read(bookId,kind,button){
+    const seq=generation;button.disabled=true;
+    const card=cards.find(c=>Number(c.querySelector('.rent-action')?.dataset.book)===bookId), status=card.querySelector('.commerce-status');
+    try{
+      const data=kind==='prologue'?await endpoint('/commerce/v2/prologue?book='+bookId):await call('/commerce/v2/read?book='+bookId);
+      if(!sessionValid(seq))return;
+      window.openLibraryText(data.title,data.text,data.kind,bookId);
+    }catch(e){if(sessionValid(seq))text(status,e.message);}
+    finally{button.disabled=false;}
+  }
+  for(const card of cards){
+    const bookId=Number(card.querySelector('.rent-action').dataset.book),status=card.querySelector('.commerce-status');
+    const preview=document.createElement('button');preview.className='preview-action';preview.textContent='Leggi il prologo gratuito';preview.hidden=true;preview.onclick=()=>read(bookId,'prologue',preview);
+    const open=document.createElement('button');open.className='read-action';open.textContent='Leggi';open.hidden=true;open.onclick=()=>read(bookId,'full',open);
+    const notice=[...card.querySelectorAll('p')].find(p=>p.textContent==='Anteprima gratuita in preparazione');if(notice)notice.classList.add('preview-notice');status.before(preview,open);
+    for(const b of card.querySelectorAll('.rent-action,.buy-action')){
+      b.textContent+=' · prova';
+      b.onclick=async()=>{
+        if(!user){panel.scrollIntoView({behavior:'smooth'});return;}
+        const seq=generation,rental=b.classList.contains('rent-action'),days=[7,15,30,60][card.querySelector('.duration').selectedIndex];
+        b.disabled=true;
+        try{
+          const q=await call('/commerce/sandbox/orders',{bookId,days,kind:rental?'rental':'purchase'});
+          if(!sessionValid(seq))return;
+          const c=document.createElement('button');c.textContent='Conferma dopo approvazione';
+          c.onclick=async()=>{c.disabled=true;try{await call('/commerce/sandbox/capture',{orderId:q.orderId});if(sessionValid(seq))await refresh();}catch(e){if(sessionValid(seq)){const message=document.createElement('p');message.textContent=e.message;status.append(message);c.disabled=false;}}};
+          status.replaceChildren(approvalLink(q.approvalUrl),c);
+        }catch(e){if(sessionValid(seq))text(status,e.message);}
+        finally{b.disabled=false;}
+      };
+    }
+  }
+  function renderBooks(){
+    for(const card of cards){
+      const id=Number(card.querySelector('.rent-action').dataset.book),status=card.querySelector('.commerce-status');
+      const publication=publicBooks.find(b=>b.id===id),book=owned.find(b=>b.book_id===id);
+      card.querySelector('.preview-action').hidden=!publication?.prologue;
+      const open=card.querySelector('.read-action');open.hidden=!book?.available;open.textContent=role==='admin'?'Leggi romanzo (admin)':'Leggi testo dimostrativo';
+      const notice=card.querySelector('.preview-notice');if(notice)notice.hidden=Boolean(publication?.prologue);
+      text(status,book?(book.available?'Accesso '+(role==='admin'?'amministratore':'di prova')+' autorizzato':'Accesso autorizzato · testo non ancora caricato'):'🔒 Lettura integrale riservata');
+      for(const b of card.querySelectorAll('.rent-action,.buy-action'))b.hidden=role==='admin'||Boolean(book);
+    }
+    const list=$('owned-books');list.replaceChildren();
+    if(user&&!owned.length)text(list,'Nessun libro sbloccato.');
+    for(const book of owned){
+      const p=document.createElement('p');p.textContent=book.title+' · '+date(book.expires_at)+' · '+(book.available?(role==='admin'?'romanzo disponibile':'testo dimostrativo disponibile'):'testo in preparazione');list.append(p);
+    }
+  }
+  async function refresh(){
+    const seq=generation,account=user;
+    const catalog=await endpoint('/commerce/v2/catalog');
+    if(!sessionValid(seq))return;
+    ready=catalog.ready;publicBooks=catalog.books;
+    if(account){
+      const me=await call('/commerce/v2/me',undefined,account);
+      if(!sessionValid(seq))return;
+      role=me.role;membership=me.membership;ready=me.ready;
+      text($('account-status'),role==='admin'?'Amministratore verificato · accesso riservato':'Account collegato · '+(me.verified?'email verificata':'verifica l’email per i pagamenti'));
+      const books=ready?(await call('/commerce/v2/library',undefined,account)).books:[];
+      if(!sessionValid(seq))return;
+      owned=books;
+    }
+    renderBooks();renderPlans();await pendingPlans();
+  }
+  $('library-google').onclick=()=>sdk.signInWithPopup(auth,new sdk.GoogleAuthProvider()).catch(()=>text($('account-status'),'Accesso Google non riuscito. Riprova dalla Home.'));
+  $('account-logout').onclick=()=>sdk.signOut(auth);
+  $('library-refresh').onclick=()=>refresh().catch(e=>text($('account-status'),e.message));
+  sdk.onAuthStateChanged(auth,account=>{
+    generation++;window.closeLibraryText?.();user=account;role='';membership=null;owned=[];$('membership-pending').replaceChildren();
+    $('library-login').hidden=Boolean(user);$('account-logout').hidden=!user;$('library-refresh').hidden=!user;
+    text($('account-status'),user?'Verifica account in corso…':'Accedi con lo stesso account della Home.');
+    renderBooks();renderPlans();
+    refresh().catch(e=>text($('account-status'),e.message));
+  },()=>text($('account-status'),'Servizio account non disponibile'));
+}

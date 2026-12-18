@@ -1,7 +1,9 @@
 // Sandbox checkout only; no live charges or access grants.
+import {identityFor} from "./identity.js";
+import {libraryV2} from "./library-v2.js";
 import {purchasePrices} from "./purchase-prices.js";
 const prices = Object.freeze({7:99,15:149,30:199,60:299});
-const titles = Object.freeze(["L’ombra che nessuno vede","The Keys of Fifth Street","I segreti oscuri della reginetta","MONIQUE","JIKININKI – La speziale dei morti","Jeffrey Dahmer","Al Capone","Lizzie Borden","Ed Gein","Hello Kitty"]);
+const titles = Object.freeze(["L’ombra che nessuno vede","The Keys of Fifth Street","I segreti oscuri della reginetta","MONIQUE","JIKININKI – I 30 giorni della fame","Jeffrey Dahmer","Al Capone","Lizzie Borden","Ed Gein","Hello Kitty"]);
 const origin = "https://maurociofettiautore.github.io";
 export default {
   async fetch(request, env) {
@@ -19,6 +21,7 @@ export default {
     }
     if(request.method==="GET"&&url.pathname==="/commerce/config") return json({googleClientId:env.GOOGLE_CLIENT_ID||null,mode:"sandbox",paymentsEnabled:false});
     if(request.method==="OPTIONS") return new Response(null,{status:204,headers});
+    if(url.pathname.startsWith("/commerce/v2/")) return libraryV2(request,env,json,titles,origin);
     // Sandbox authentication probe. Never expose credentials or access tokens.
     if(request.method==="GET" && url.pathname==="/paypal/status"){
       if(!env.PAYPAL_CLIENT_ID || !env.PAYPAL_CLIENT_SECRET) return json({mode:"sandbox",connected:false,error:"Credentials missing"},503);
@@ -37,16 +40,11 @@ export default {
 
     // Authenticated sandbox commerce. No live charges or manuscript delivery.
     if(url.pathname.startsWith("/commerce/sandbox/")){
-      if(env.PAYPAL_SANDBOX_ORDERS!=="true"||!env.DB||!env.GOOGLE_CLIENT_ID) return json({error:"Unavailable"},503);
+      if(env.PAYPAL_SANDBOX_ORDERS!=="true"||!env.DB ) return json({error:"Unavailable"},503);
       try {
-        const bearer=request.headers.get("Authorization")||"";
-        if(!bearer.startsWith("Bearer ")||bearer.length>8192) return json({error:"Sign in required"},401);
-        const verification=await fetch("https://oauth2.googleapis.com/tokeninfo?id_token="+encodeURIComponent(bearer.slice(7)),{signal:AbortSignal.timeout(10000)});
-        if(!verification.ok) return json({error:"Invalid identity"},401);
-        const identity=await verification.json();
-        if(identity.aud!==env.GOOGLE_CLIENT_ID||!["accounts.google.com","https://accounts.google.com"].includes(identity.iss)||!identity.sub||Number(identity.exp)<=Date.now()/1000) return json({error:"Invalid identity"},401);
-        const customer="google:"+identity.sub;
-        const isAdmin=Boolean(env.ADMIN_EMAIL)&&String(identity.email_verified)==="true"&&String(identity.email||"").toLowerCase()===env.ADMIN_EMAIL.trim().toLowerCase()&&String(identity.email||"").toLowerCase().endsWith("@gmail.com");
+        const identity=await identityFor(request,env);
+        if(!identity) return json({error:"Sign in required"},401);
+        const {customer,isAdmin,verified}=identity;
         if(request.method==="GET"&&url.pathname==="/commerce/sandbox/me") return json({role:isAdmin?"admin":"customer",mode:"sandbox",paymentsEnabled:false});
 
         await env.DB.prepare("INSERT OR IGNORE INTO customers(id,auth_subject,created_at) VALUES(?,?,?)").bind(customer,customer,Date.now()).run();
@@ -60,10 +58,11 @@ export default {
         }
         if(request.method==="GET"&&url.pathname==="/commerce/sandbox/library"){
           if(isAdmin) return json({mode:"sandbox",role:"admin",books:titles.map((title,book_id)=>({book_id,title,expires_at:null})),paymentsEnabled:false});
-          const result=await env.DB.prepare("SELECT book_id,starts_at,expires_at FROM entitlements WHERE customer_id=? AND environment='sandbox' AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at>?)").bind(customer,Date.now()).all();
+          const result=await env.DB.prepare("SELECT e.book_id,e.starts_at,e.expires_at FROM entitlements e JOIN orders o ON o.id=e.order_id AND o.customer_id=e.customer_id AND o.book_id=e.book_id AND o.environment=e.environment WHERE e.customer_id=? AND e.environment='sandbox' AND o.status='completed' AND e.revoked_at IS NULL AND e.starts_at<=? AND (e.expires_at IS NULL OR e.expires_at>?)").bind(customer,Date.now(),Date.now()).all();
           return json({mode:"sandbox",books:result.results.map(x=>({...x,title:titles[x.book_id]})),paymentsEnabled:false});
         }
         if(request.method!=="POST"||request.headers.get("Origin")!==origin) return json({error:"Not allowed"},403);
+        if(!verified) return json({error:"Verify your email first"},403);
         const body=await request.json();
         const tokenResponse=await fetch("https://api-m.sandbox.paypal.com/v1/oauth2/token",{method:"POST",headers:{Authorization:"Basic "+btoa(env.PAYPAL_CLIENT_ID+":"+env.PAYPAL_CLIENT_SECRET),"Content-Type":"application/x-www-form-urlencoded"},body:"grant_type=client_credentials",signal:AbortSignal.timeout(10000)});
         if(!tokenResponse.ok) return json({error:"PayPal unavailable"},502);
@@ -71,7 +70,7 @@ export default {
         const pp=async(path,method,payload,key)=>fetch("https://api-m.sandbox.paypal.com/v2/checkout/orders"+path,{method,headers:{Authorization:"Bearer "+access_token,"Content-Type":"application/json","PayPal-Request-Id":key},body:JSON.stringify(payload),signal:AbortSignal.timeout(10000)});
         if(url.pathname==="/commerce/sandbox/orders"){
           const {bookId,kind,days}=body;
-          if(!Number.isInteger(bookId)||!titles[bookId]||!["rental","purchase"].includes(kind)||(kind==="rental"&&!Object.hasOwn(prices,days))) return json({error:"Invalid selection"},400);
+          if(!Number.isInteger(bookId)||!titles[bookId]||!["rental","purchase"].includes(kind)||(kind==="rental"&&(!Number.isInteger(days)||!Object.hasOwn(prices,days)))||(kind==="purchase"&&!Object.hasOwn(purchasePrices,bookId))) return json({error:"Invalid selection"},400);
           const amount=kind==="purchase"?purchasePrices[bookId]:prices[days],id=crypto.randomUUID();
           const response=await pp("","POST",{intent:"CAPTURE",purchase_units:[{reference_id:id,description:titles[bookId],amount:{currency_code:"EUR",value:(amount/100).toFixed(2)}}]},id);
           if(!response.ok) return json({error:"Order failed"},502);
@@ -123,3 +122,4 @@ export default {
     return json({error:"Not found"},404);
   }
 };
+

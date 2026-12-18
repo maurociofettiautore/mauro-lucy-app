@@ -1,0 +1,82 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import worker from '../cloudflare-payments/worker.js';
+import {membershipExpiry} from '../cloudflare-payments/library-v2.js';
+
+const origin='https://maurociofettiautore.github.io',api='https://test.worker';
+function database(){
+ const sql=new DatabaseSync(':memory:');
+ sql.exec("CREATE TABLE customers(id TEXT PRIMARY KEY,auth_subject TEXT,created_at INTEGER); CREATE TABLE orders(id TEXT PRIMARY KEY,customer_id TEXT,book_id INTEGER,environment TEXT,status TEXT); CREATE TABLE entitlements(order_id TEXT,customer_id TEXT,book_id INTEGER,environment TEXT,revoked_at INTEGER,starts_at INTEGER,expires_at INTEGER); CREATE TABLE book_assets(book_id INTEGER);");
+ function prepare(query,values=[]){return {bind:(...args)=>prepare(query,args),run:async()=>sql.prepare(query).run(...values),first:async()=>sql.prepare(query).get(...values)||null,all:async()=>({results:sql.prepare(query).all(...values)})};}
+ return {prepare,sql,batch:async stmts=>{sql.exec('BEGIN');try{let result=[];for(const stmt of stmts)result.push(await stmt.run());sql.exec('COMMIT');return result;}catch(e){sql.exec('ROLLBACK');throw e;}}};
+}
+const token=(uid='reader',project='mauro-lucy-official-app')=>{
+ const now=Math.floor(Date.now()/1000),p={iss:'https://securetoken.google.com/'+project,aud:project,sub:uid,exp:now+600,iat:now-10,auth_time:now-30};
+ return 'header.'+Buffer.from(JSON.stringify(p)).toString('base64url')+'.signature';
+};
+const env={DB:database(),ADMIN_EMAIL:'owner@example.gmail.com'.replace('example.',''),PAYPAL_SANDBOX_ORDERS:'true',PAYPAL_CLIENT_ID:'test',PAYPAL_CLIENT_SECRET:'test'};
+const orderMap=new Map();
+globalThis.fetch=async (url,options)=>{
+ if(url.includes('accounts:lookup')){
+  const {idToken}=JSON.parse(options.body),claims=JSON.parse(Buffer.from(idToken.split('.')[1],'base64url').toString());
+  if(claims.sub==='forged')return new Response('{}',{status:401});
+  const admin=claims.sub==='owner', email=admin?'owner@gmail.com':'reader@example.com';
+  return Response.json({users:[{localId:claims.sub,email,emailVerified:true,providerUserInfo:admin?[{providerId:'google.com',federatedId:'1234',email}]:[]}]});
+ }
+ if(url.includes('/oauth2/token'))return Response.json({access_token:'sandbox'});
+ if(url.endsWith('/checkout/orders')){
+  const unit=JSON.parse(options.body).purchase_units[0],id='ORDER-'+orderMap.size;orderMap.set(id,unit);
+  return Response.json({id,links:[{rel:'approve',href:'https://www.sandbox.paypal.com/checkoutnow?token='+id}]});
+ }
+ if(url.endsWith('/capture')){
+  const id=url.split('/').at(-2),unit=orderMap.get(id);
+  return Response.json({id,status:'COMPLETED',purchase_units:[{reference_id:unit.reference_id,payments:{captures:[{id:'CAP-'+id,status:'COMPLETED',amount:unit.amount}]}}]});
+ }
+ throw Error('Unexpected upstream');
+};
+async function call(path,uid,body,requestOrigin=origin){
+ const headers={Origin:requestOrigin};if(uid)headers.Authorization='Bearer '+token(uid);
+ if(body!==undefined)headers['Content-Type']='application/json';
+ const response=await worker.fetch(new Request(api+'/commerce/v2/'+path,{method:body===undefined?'GET':'POST',headers,...(body===undefined?{}:{body:JSON.stringify(body)})}),env);
+ return {status:response.status,body:await response.json(),cache:response.headers.get('Cache-Control')};
+}
+
+test('expiry uses calendar months and lifetime has no expiry',()=>{
+ assert.equal(new Date(membershipExpiry(Date.UTC(2027,0,31),1)).toISOString(),'2027-02-28T00:00:00.000Z');
+ assert.equal(membershipExpiry(Date.now(),null),null);
+});
+test('roles, private texts, verified membership, and preview isolation',async()=>{
+ assert.equal((await call('status')).body.ready,false);
+ assert.equal((await call('admin/setup','reader',{})).status,403);
+ assert.equal((await call('admin/setup','forged',{})).status,401);
+ assert.equal((await call('admin/setup','owner',{},'https://example.com')).status,403);
+ assert.equal((await call('admin/setup','owner',{})).body.ready,true);
+ assert.equal((await call('admin/setup','owner',{})).body.ready,true);
+ for(const [kind,text] of [['full','PRIVATE MANUSCRIPT'],['prologue','FREE PREVIEW'],['demo','DEMO ONLY']]){
+   assert.equal((await call('admin/text','owner',{bookId:0,kind,text,confirm:true})).status,200);
+ }
+ assert.equal((await call('admin/text','reader',{bookId:0,kind:'full',text:'replace',confirm:true})).status,403);
+ assert.equal((await call('read?book=0')).status,401);
+ assert.equal((await call('read?book=0','reader')).status,403);
+ assert.equal((await call('prologue?book=0')).body.text,'FREE PREVIEW');
+ assert.equal((await call('prologue?book=0')).cache,'no-store');
+ assert.equal((await call('read?book=0','owner')).body.text,'PRIVATE MANUSCRIPT');
+ assert.equal((await call('plan/order','reader',{plan:'fake',amount:1})).status,400);
+ const order=await call('plan/order','reader',{plan:'monthly',amount:1});
+ assert.equal(order.status,201);
+ assert.equal(order.body.paymentsEnabled,false);
+ assert.equal(orderMap.get(order.body.orderId).amount.value,'0.99');
+ assert.equal((await call('plan/capture','other',{orderId:order.body.orderId})).status,404);
+ assert.equal((await call('plan/capture','reader',{orderId:order.body.orderId})).body.completed,true);
+ assert.equal((await call('plan/capture','reader',{orderId:order.body.orderId})).body.completed,true);
+ assert.equal((await call('me','reader')).body.membership.plan,'monthly');
+ assert.equal((await call('library','reader')).body.books.length,10);
+ assert.equal((await call('read?book=0','reader')).body.text,'DEMO ONLY');
+ assert.equal((await call('read?book=0','other')).status,403);
+ assert.equal((await call('read?book=1','reader')).status,404);
+ env.DB.sql.prepare("UPDATE ml_plan_orders SET expires_at=? WHERE paypal_order_id=?").run(Date.now()-1000,order.body.orderId);
+ assert.equal((await call('read?book=0','reader')).status,403);
+ assert.equal((await call('admin/unpublish','owner',{bookId:0,kind:'prologue',confirm:true})).status,200);
+ assert.equal((await call('prologue?book=0')).status,404);
+});

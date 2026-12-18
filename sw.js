@@ -1,4 +1,4 @@
-const CACHE_NAME = "mauro-lucy-v4";
+const CACHE_NAME = "mauro-lucy-v5";
 
 const FILES = [
     "./",
@@ -102,3 +102,4 @@ self.addEventListener("fetch", event => {
     );
 
 });
+
