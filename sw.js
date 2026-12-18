@@ -1,4 +1,4 @@
-const CACHE_NAME = "mauro-lucy-v8";
+const CACHE_NAME = "mauro-lucy-v9";
 
 const FILES = [
     "./",
@@ -27,6 +27,7 @@ const FILES = [
     "./covers/fascicolo/ed-gein.webp",
     "./covers/fascicolo/hello-kitty.webp",
     "./eris.html",
+    "./covers/eris/inizio-della-fine.webp",
     "./manga.html"
 ];
 
