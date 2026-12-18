@@ -1,4 +1,4 @@
-const CACHE_NAME = "mauro-lucy-v10";
+const CACHE_NAME = "mauro-lucy-v11";
 
 const FILES = [
     "./",
@@ -17,6 +17,23 @@ const FILES = [
     "./covers/revolution/la-speziale-dei-morti.webp",
     "./covers/revolution/il-ragazzo-della-maskera-kitsune.webp",
     "./covers/revolution/la-ragazza-della-maschera-kitsune.webp",
+    "./covers/revolution/la-dominatrice-di-uomini.webp",
+    "./covers/revolution/sienna-cole-la-diva-scolastica.webp",
+    "./covers/revolution/la-domatrice-del-drago-del-fuoco.webp",
+    "./covers/revolution/la-seduzione-peccaminosa-di-belzebu.webp",
+    "./covers/revolution/la-domatrice-del-drago-delle-sabbie.webp",
+    "./covers/revolution/la-principessa-gotica.webp",
+    "./covers/revolution/la-regina-dai-ventagli-taglienti.webp",
+    "./covers/revolution/la-regina-danzante.webp",
+    "./covers/revolution/vieni-la-mamma-ti-aiutera.webp",
+    "./covers/revolution/la-regina-della-scuola.webp",
+    "./covers/revolution/la-guardiana-di-yomi.webp",
+    "./covers/revolution/l-ultima-domatrice-di-draghi.webp",
+    "./covers/revolution/bagno-di-sangue.webp",
+    "./covers/revolution/la-regina-dei-corvi.webp",
+    "./covers/revolution/la-cattura-dell-angelo-delle-rose.webp",
+    "./covers/revolution/legame-di-sangue.webp",
+    "./covers/revolution/la-dottoressa-della-resurrezione.webp",
     "./abyss.html",
     "./covers/abyss/paziente-zero.webp",
     "./covers/abyss/fabbrica-del-dolore.webp",
