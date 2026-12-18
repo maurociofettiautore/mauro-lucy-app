@@ -1,4 +1,4 @@
-const CACHE_NAME = "mauro-lucy-v9";
+const CACHE_NAME = "mauro-lucy-v10";
 
 const FILES = [
     "./",
@@ -8,6 +8,15 @@ const FILES = [
     "./manifest.json",
     "./lucy.html",
     "./revolution.html",
+    "./covers/revolution/l-amicizia-oltre-i-confini.webp",
+    "./covers/revolution/voglio-fare-un-gioco-con-te.webp",
+    "./covers/revolution/il-caso-dei-piatti-umani.webp",
+    "./covers/revolution/trappola-mortale.webp",
+    "./covers/revolution/ti-amo-da-morire.webp",
+    "./covers/revolution/la-stanza-rossa.webp",
+    "./covers/revolution/la-speziale-dei-morti.webp",
+    "./covers/revolution/il-ragazzo-della-maskera-kitsune.webp",
+    "./covers/revolution/la-ragazza-della-maschera-kitsune.webp",
     "./abyss.html",
     "./covers/abyss/paziente-zero.webp",
     "./covers/abyss/fabbrica-del-dolore.webp",

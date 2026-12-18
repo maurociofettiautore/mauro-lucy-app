@@ -33,6 +33,21 @@ header p {
 nav {
     border-top-color: #bd4168;
 }
+
+.worlds, .rev-covers {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.rev-covers {grid-template-columns:repeat(3,minmax(0,1fr))}
+.rev-covers article.world {padding:18px 12px;justify-content:flex-start;align-items:center}
+.rev-covers .cover-link {display:block;width:100%;max-width:245px}
+.rev-covers article.world img {display:block;width:100%;height:auto;aspect-ratio:2/3;object-fit:contain;margin:0 auto 14px!important;border-radius:6px}
+.rev-covers .world h3 {font-size:clamp(15px,2vw,19px);margin:0;overflow-wrap:anywhere}
+.rev-covers .world p {font-size:11px;letter-spacing:.08em}
+@media(max-width:650px){
+.worlds {grid-template-columns:1fr}
+.rev-covers {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.rev-covers article.world {padding:15px 8px}
+main {padding-inline:12px}
+}
+@media(max-width:319px){.rev-covers {grid-template-columns:1fr}}
 </style>
 </head>
 
@@ -102,12 +117,74 @@ Scopri il romanzo
 
 </article>
 
-<article class="world revolution">
+</div>
+</section>
 
-<h3>L'AMICIZIA OLTRE I CONFINI</h3>
+<section id="copertine">
+<h2>Le copertine di Revolution</h2>
+<div class="rev-covers">
+<article class="world revolution" id="l-amicizia-oltre-i-confini">
+<a class="cover-link" href="./covers/revolution/l-amicizia-oltre-i-confini.webp" target="_blank" rel="noopener" aria-label="Apri la copertina di L’amicizia oltre i confini">
+<img src="./covers/revolution/l-amicizia-oltre-i-confini.webp" alt="Copertina di L’amicizia oltre i confini"  decoding="async">
+</a>
+<h3>L’amicizia oltre i confini</h3>
+<p class="book-status">PROSSIMAMENTE</p>
+</article>
 
-<p>PROSSIMAMENTE</p>
+<article class="world revolution" id="voglio-fare-un-gioco-con-te">
+<a class="cover-link" href="./covers/revolution/voglio-fare-un-gioco-con-te.webp" target="_blank" rel="noopener" aria-label="Apri la copertina di Voglio fare un gioco con te">
+<img src="./covers/revolution/voglio-fare-un-gioco-con-te.webp" alt="Copertina di Voglio fare un gioco con te"  decoding="async">
+</a>
+<h3>Voglio fare un gioco con te</h3>
+</article>
 
+<article class="world revolution" id="il-caso-dei-piatti-umani">
+<a class="cover-link" href="./covers/revolution/il-caso-dei-piatti-umani.webp" target="_blank" rel="noopener" aria-label="Apri la copertina di Il caso dei piatti umani">
+<img src="./covers/revolution/il-caso-dei-piatti-umani.webp" alt="Copertina di Il caso dei piatti umani"  decoding="async">
+</a>
+<h3>Il caso dei piatti umani</h3>
+</article>
+
+<article class="world revolution" id="trappola-mortale">
+<a class="cover-link" href="./covers/revolution/trappola-mortale.webp" target="_blank" rel="noopener" aria-label="Apri la copertina di Trappola mortale">
+<img src="./covers/revolution/trappola-mortale.webp" alt="Copertina di Trappola mortale" loading="lazy" decoding="async">
+</a>
+<h3>Trappola mortale</h3>
+</article>
+
+<article class="world revolution" id="ti-amo-da-morire">
+<a class="cover-link" href="./covers/revolution/ti-amo-da-morire.webp" target="_blank" rel="noopener" aria-label="Apri la copertina di Ti amo da… morire">
+<img src="./covers/revolution/ti-amo-da-morire.webp" alt="Copertina di Ti amo da… morire" loading="lazy" decoding="async">
+</a>
+<h3>Ti amo da… morire</h3>
+</article>
+
+<article class="world revolution" id="la-stanza-rossa">
+<a class="cover-link" href="./covers/revolution/la-stanza-rossa.webp" target="_blank" rel="noopener" aria-label="Apri la copertina di La stanza rossa">
+<img src="./covers/revolution/la-stanza-rossa.webp" alt="Copertina di La stanza rossa" loading="lazy" decoding="async">
+</a>
+<h3>La stanza rossa</h3>
+</article>
+
+<article class="world revolution" id="la-speziale-dei-morti">
+<a class="cover-link" href="./covers/revolution/la-speziale-dei-morti.webp" target="_blank" rel="noopener" aria-label="Apri la copertina di La speziale dei morti">
+<img src="./covers/revolution/la-speziale-dei-morti.webp" alt="Copertina di La speziale dei morti" loading="lazy" decoding="async">
+</a>
+<h3>La speziale dei morti</h3>
+</article>
+
+<article class="world revolution" id="il-ragazzo-della-maskera-kitsune">
+<a class="cover-link" href="./covers/revolution/il-ragazzo-della-maskera-kitsune.webp" target="_blank" rel="noopener" aria-label="Apri la copertina di Il ragazzo della Maskera Kitsune">
+<img src="./covers/revolution/il-ragazzo-della-maskera-kitsune.webp" alt="Copertina di Il ragazzo della Maskera Kitsune" loading="lazy" decoding="async">
+</a>
+<h3>Il ragazzo della Maskera Kitsune</h3>
+</article>
+
+<article class="world revolution" id="la-ragazza-della-maschera-kitsune">
+<a class="cover-link" href="./covers/revolution/la-ragazza-della-maschera-kitsune.webp" target="_blank" rel="noopener" aria-label="Apri la copertina di La ragazza della Maschera Kitsune">
+<img src="./covers/revolution/la-ragazza-della-maschera-kitsune.webp" alt="Copertina di La ragazza della Maschera Kitsune" loading="lazy" decoding="async">
+</a>
+<h3>La ragazza della Maschera Kitsune</h3>
 </article>
 
 </div>
