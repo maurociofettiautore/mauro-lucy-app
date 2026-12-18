@@ -56,7 +56,13 @@ body .featured{background:linear-gradient(135deg,#300008d9,#090909d9)}
 body footer{background:#090909b8}
 @media(min-width:768px){body::before{background-size:auto 100%,auto 100%;background-size:cover,contain;background-color:#090909}}
 </style>
-<style>#account .reader-head{display:flex;align-items:center;gap:16px;overflow-wrap:anywhere}#reader-avatar{width:64px;height:64px;border-radius:50%;border:2px solid #c9a54c;object-fit:cover}#reader-name{color:#e3c18a}#reader-settings{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:18px 0}#reader-display{min-width:0;max-width:100%;background:#111;color:white;border:1px solid #a51b29;padding:12px;border-radius:10px;font:inherit}.reader-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;margin:16px 0}.reader-grid article{min-width:0;padding:16px;border:1px solid #a51b29;border-radius:16px;background:linear-gradient(#303030,#080808 40%)}.reader-grid h3{color:#e3c18a}#reader-favorites label{display:block;padding:6px 0}body nav{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important;justify-content:flex-start!important;gap:4px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));box-sizing:border-box;max-width:100vw}body nav a{flex:1 0 auto!important;white-space:nowrap;font-size:12px;padding:10px 8px!important}html{scroll-padding-bottom:100px}</style></head>
+<style>#account .reader-head{display:flex;align-items:center;gap:16px;overflow-wrap:anywhere}#reader-avatar{width:64px;height:64px;border-radius:50%;border:2px solid #c9a54c;object-fit:cover}#reader-name{color:#e3c18a}#reader-settings{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:18px 0}#reader-display{min-width:0;max-width:100%;background:#111;color:white;border:1px solid #a51b29;padding:12px;border-radius:10px;font:inherit}.reader-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;margin:16px 0}.reader-grid article{min-width:0;padding:16px;border:1px solid #a51b29;border-radius:16px;background:linear-gradient(#303030,#080808 40%)}.reader-grid h3{color:#e3c18a}#reader-favorites label{display:block;padding:6px 0}body nav{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important;justify-content:flex-start!important;gap:4px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));box-sizing:border-box;max-width:100vw}body nav a{flex:1 0 auto!important;white-space:nowrap;font-size:12px;padding:10px 8px!important}html{scroll-padding-bottom:100px}</style><style>
+body .featured-release{display:grid;grid-template-columns: minmax(0,240px) minmax(0,1fr);align-items:center;gap:clamp(16px,4vw,36px);padding:clamp(18px,4vw,30px)}
+.featured-release .featured-cover{display:block;width:100%;height:auto;max-width:240px;margin:0 auto;border-radius:8px;box-shadow:0 12px 30px #000b;border:1px solid #8e1726;aspect-ratio:2/3}
+.featured-release .featured-copy{min-width:0}
+.featured-release .featured-copy h2{font-size:clamp(24px,4vw,35px);margin-top:12px}
+@media(max-width:600px){body .featured-release{grid-template-columns:1fr;text-align:center}.featured-release .featured-cover{width:min(100%,240px)}}
+</style></head>
 <body>
 
 <header>
@@ -73,10 +79,15 @@ body footer{background:#090909b8}
     <p>Ogni storia è una porta.
     Sta a voi decidere se attraversarla.</p>
 
-    <div class="featured">
-        <span>PROSSIMA USCITA</span>
-        <h2>L'esperimento del paziente zero</h2>
-        <p>PROTOCOLLO LUCY ABYSS</p>
+    <div class="featured featured-release" id="prossima-uscita">
+        <img class="featured-cover" src="./covers/abyss/paziente-zero.webp" alt="Copertina di L’esperimento del paziente 0" width="1024" height="1536" fetchpriority="high">
+        <div class="featured-copy">
+            <span>PROSSIMA USCITA</span>
+            <h2>L’esperimento del paziente 0</h2>
+            <p>PROTOCOLLO LUCY ABYSS</p>
+            <p>Il primo esperimento fallì. Il problema è che sopravvisse.</p>
+            <a class="button" href="./abyss.html#paziente-zero">Scopri il romanzo</a>
+        </div>
     </div>
 </section>
 

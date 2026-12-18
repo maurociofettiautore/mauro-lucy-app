@@ -1,4 +1,4 @@
-const CACHE_NAME = "mauro-lucy-v5";
+const CACHE_NAME = "mauro-lucy-v6";
 
 const FILES = [
     "./",
@@ -9,6 +9,7 @@ const FILES = [
     "./lucy.html",
     "./revolution.html",
     "./abyss.html",
+    "./covers/abyss/paziente-zero.webp",
     "./fascicolo.html",
     "./eris.html",
     "./manga.html"
