@@ -20,15 +20,32 @@ function start(auth,sdk){
     const me=await call('me');
     if(seq!==generation)return;
     if(me.role!=='admin'){lock('Accesso riservato agli amministratori.');return;}
-    admin=true;$('admin-panel').hidden=false;$('admin-login').hidden=true;$('admin-logout').hidden=false;$('admin-status').textContent='Amministratore verificato · biblioteca sandbox';
+    admin=true;$('admin-panel').hidden=false;$('admin-login').hidden=true;$('admin-logout').hidden=false;$('admin-status').textContent='Amministratore verificato · biblioteca';
     $('library-admin').hidden=false;$('library-admin-setup').hidden=me.ready;form.hidden=!me.ready;
     status.textContent=me.ready?'Archivio biblioteca inizializzato.':'Inizializza l’archivio aggiuntivo per i prologhi, i testi e gli abbonamenti di prova.';
     if(!me.ready)return;
+    const live=await endpoint('/commerce/live/admin',{user}).catch(()=>null);
+    if(seq!==generation)return;
+    $('library-admin-setup').hidden=!live||live.ready;
+    status.textContent=!live?'Servizio vendite non raggiungibile.':!live.ready?'Inizializza l’archivio per abilitare la selezione dei titoli.':!live.credentials?'PayPal Live da configurare. Puoi selezionare le edizioni.':!live.enabled?'Incassi sospesi.':!live.books.length?'Seleziona almeno un titolo per aprire le vendite.':'Vendite abilitate. Controlla la biblioteca.';
+    
     const data=await call('admin/catalog');if(seq!==generation)return;
     const select=$('library-admin-book'),value=select.value,inventory=$('library-admin-inventory');select.replaceChildren();inventory.replaceChildren();
     for(const b of data.books){
       const option=document.createElement('option');option.value=b.id;option.textContent=b.title;select.append(option);
       const p=document.createElement('p');p.textContent=b.title+' — '+(b.assets.length?b.assets.map(a=>({full:'integrale privato',prologue:'prologo pubblico',demo:'demo'}[a.kind])).join(', '):'nessun testo caricato');inventory.append(p);
+      const full=b.assets.find(a=>a.kind==='full');
+      if(!full||!live?.ready)continue;
+      const active=live.books.includes(b.id),toggle=document.createElement('button');
+      toggle.textContent=active?'Ritira dalle nuove vendite':'Abilita per vendite, noleggi e piani';
+      toggle.onclick=async()=>{
+        if(seq!==generation||!admin)return;
+        if(!confirm(b.title+' — '+(active?'Interrompere le nuove vendite? Gli accessi già acquistati resteranno validi.':'Confermi di avere i diritti digitali per vendita, noleggio e piani e di voler offrire una copia del testo integrale corrente?')))return;
+        toggle.disabled=true;
+        try{await endpoint('/commerce/live/admin',{user,body:{book:b.id,active:!active,version:full.updated_at,confirm:true}});await load();}
+        catch(e){if(seq===generation)status.textContent=e.message;toggle.disabled=false;}
+      };
+      p.append(document.createElement('br'),toggle);
     }
     if([...select.options].some(o=>o.value===value))select.value=value;
   }

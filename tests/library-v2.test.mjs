@@ -80,3 +80,74 @@ test('roles, private texts, verified membership, and preview isolation',async()=
  assert.equal((await call('admin/unpublish','owner',{bookId:0,kind:'prologue',confirm:true})).status,200);
  assert.equal((await call('prologue?book=0')).status,404);
 });
+
+test('live sales require approved editions, verified captures and separate access',async t=>{
+ const old=globalThis.fetch,db=database(),e={...env,DB:db},orders=new Map();
+ t.after(()=>{globalThis.fetch=old});
+ let captures=0,signature=false,wrong=false;
+ globalThis.fetch=async (url,opt)=>{
+  if(url.includes('accounts:lookup'))return old(url,opt);
+  assert.ok(url.startsWith('https://api-m.paypal.com/'));
+  if(url.endsWith('/token'))return Response.json({access_token:'live-test'});
+  if(url.endsWith('verify-webhook-signature'))return Response.json({verification_status:signature?'SUCCESS':'FAILURE'});
+  if(url.endsWith('/orders')){
+   const id='TESTORDER'+orders.size;
+   orders.set(id,{...JSON.parse(opt.body),id,status:'APPROVED'});
+   return Response.json({id});
+  }
+  const id=url.split('/orders/')[1].split('/')[0],order=orders.get(id);
+  if(url.endsWith('/capture')){
+   captures++;
+   const unit=order.purchase_units[0];order.status='COMPLETED';
+   unit.payments={captures:[{id:'CAPTURE'+id,status:'COMPLETED',amount:wrong?{currency_code:'USD',value:'0.01'}:unit.amount}]};
+  }
+  return Response.json(order);
+ };
+ const invoke=async(path,user,body)=>{
+  const headers={Origin:origin,'paypal-transmission-id':'test'};
+  if(user)headers.Authorization='Bearer '+token(user);
+  const r=await worker.fetch(new Request(api+'/commerce/'+path,{method:body?'POST':'GET',headers,body:JSON.stringify(body)}),e);
+  return {status:r.status,...await r.json()};
+ };
+ const run=(p,...args)=>invoke('live/'+p,...args);
+ assert.equal((await invoke('v2/admin/setup','owner',{})).ready,true);
+ const offer={book:0,kind:'buy',cents:499};
+ assert.equal((await run('order','reader',offer)).status,403);
+ Object.assign(e,{PAYPAL_LIVE_CLIENT_ID:'test',PAYPAL_LIVE_CLIENT_SECRET:'test',PAYPAL_LIVE_WEBHOOK_ID:'test',PAYPAL_LIVE_ENABLED:'true'});
+ assert.equal((await run('status')).paymentsEnabled,false);
+ const save=text=>invoke('v2/admin/text','owner',{bookId:0,kind:'full',text,confirm:true});
+ await save('edition 1');
+ const version=(await invoke('v2/admin/catalog','owner')).books[0].assets[0].updated_at;
+ const approve={book:0,active:true,confirm:true,version};
+ assert.equal((await run('admin','reader',approve)).status,403);
+ assert.equal((await run('admin','owner',approve)).ok,true);
+ await save('unpublished draft');
+ assert.equal((await run('status')).paymentsEnabled,true);
+ assert.equal((await run('order','reader',{...offer,cents:1})).status,409);
+ assert.equal((await run('order','reader',{...offer,book:1})).status,409);
+ const {orderId}=await run('order','reader',offer),payment={orderId,cents:499};
+ assert.ok(orderId);
+ assert.equal((await run('read?book=0','reader')).status,403);
+ assert.equal((await run('capture','stranger',payment)).status,404);
+ for(let i=0;i<2;i++)assert.equal((await run('capture','reader',payment)).completed,true);
+ assert.equal(captures,1);
+ assert.equal((await run('read?book=0','reader')).text,'edition 1');
+ assert.equal((await run('read?book=0','stranger')).status,403);
+ const event={event_type:'PAYMENT.CAPTURE.REFUNDED',resource:{links:[{rel:'up',href:'https://api-m.paypal.com/v2/payments/captures/CAPTURE'+orderId}]}};
+ assert.equal((await run('webhook',null,event)).status,403);
+ signature=true;
+ assert.equal((await run('webhook',null,event)).ok,true);
+ assert.equal((await run('read?book=0','reader')).status,403);
+ for(const [user,body] of [['rent',{book:0,kind:'rent',days:7,cents:99}],['member',{kind:'plan',plan:'monthly',cents:99}],['bad',offer]]){
+  wrong=user==='bad';
+  const o=await run('order',user,body);
+  const result=await run('capture',user,{orderId:o.orderId,cents:body.cents});
+  assert.equal(result.status,wrong?409:200);
+  assert.equal((await run('library',user)).books.length,wrong?0:1);
+ }
+ await run('admin','owner',{...approve,active:false});
+ assert.equal((await run('status')).paymentsEnabled,false);
+ assert.equal((await run('read?book=0','member')).text,'edition 1');
+ db.sql.exec("UPDATE ml_sales SET expires=1");
+ assert.equal((await run('read?book=0','rent')).status,403);
+});

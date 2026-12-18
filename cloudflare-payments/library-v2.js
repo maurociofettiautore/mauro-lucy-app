@@ -61,7 +61,7 @@ async function paypal(env,path,method,payload,key) {
   });
 }
 
-export async function libraryV2(request,env,json,titles,origin) {
+export async function libraryV2(request,env,json,titles,origin,extra=[]) {
   const url=new URL(request.url), path=url.pathname.slice(paths.length), db=env.DB;
   try {
     if(request.method==='GET'&&path==='status') {
@@ -87,7 +87,7 @@ export async function libraryV2(request,env,json,titles,origin) {
     if(request.method!=='GET' && request.headers.get('Origin')!==origin) return json({error:'Origine non consentita'},403);
     if(request.method==='POST'&&path==='admin/setup') {
       if(!db) return json({error:'Database non disponibile'},503);
-      await db.batch(setupStatements.map(sql=>db.prepare(sql)));
+      await db.batch([...setupStatements,...extra].map(sql=>db.prepare(sql)));
       return json({ready:await isReady(db)});
     }
     if(request.method==='GET'&&path==='me') {

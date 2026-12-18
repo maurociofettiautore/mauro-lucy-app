@@ -1,4 +1,4 @@
-// Sandbox checkout only; no live charges or access grants.
+import {live,liveSchema} from "./live.js";
 import {identityFor} from "./identity.js";
 import {libraryV2} from "./library-v2.js";
 import {purchasePrices} from "./purchase-prices.js";
@@ -21,7 +21,8 @@ export default {
     }
     if(request.method==="GET"&&url.pathname==="/commerce/config") return json({googleClientId:env.GOOGLE_CLIENT_ID||null,mode:"sandbox",paymentsEnabled:false});
     if(request.method==="OPTIONS") return new Response(null,{status:204,headers});
-    if(url.pathname.startsWith("/commerce/v2/")) return libraryV2(request,env,json,titles,origin);
+    if(url.pathname.startsWith("/commerce/live/")) return live(request,env,json,titles,origin);
+    if(url.pathname.startsWith("/commerce/v2/")) return libraryV2(request,env,json,titles,origin,liveSchema);
     // Sandbox authentication probe. Never expose credentials or access tokens.
     if(request.method==="GET" && url.pathname==="/paypal/status"){
       if(!env.PAYPAL_CLIENT_ID || !env.PAYPAL_CLIENT_SECRET) return json({mode:"sandbox",connected:false,error:"Credentials missing"},503);
