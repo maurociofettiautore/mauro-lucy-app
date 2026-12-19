@@ -36,13 +36,21 @@ export async function community({db,env,b,path,post,json,who,owned,pass,editions
  const book=Number.isInteger(b.book)&&titles[b.book]?b.book:-1;
  if(!post){
   if(staff)return json({
+   stats:await all("SELECT book,COUNT(position) AS started,SUM(fav) AS favorites FROM ml_activity GROUP BY book"),
+   versions:await all("SELECT book,title,active,length(body) AS chars FROM ml_editions ORDER BY rowid DESC"),
    inbox:await all('SELECT i.id,i.kind,i.body,i.reply,i.state,i.created,r.nickname FROM ml_inbox i LEFT JOIN ml_readers r ON r.customer=i.customer ORDER BY i.created DESC'),
    posts:await all('SELECT * FROM ml_posts ORDER BY created DESC'),
    shop:await all('SELECT * FROM ml_shop ORDER BY day DESC'),
    codes:await all('SELECT p.code,p.book,p.quota,p.expires,count(g.customer) AS used FROM ml_promos p LEFT JOIN ml_gifts g ON g.code=p.code GROUP BY p.code'),
    push:!!env.ONESIGNAL_REST_API_KEY,books:editions.map(e=>({book:e.book,title:e.title}))
   });
-  return json({icon:(await q('SELECT icon FROM ml_avatar WHERE customer=?',customer).first())?.icon||'📚',activity:await all('SELECT book,fav,position,edition FROM ml_activity WHERE customer=?',customer),
+  if(path==='resume'){
+   const book=Number(b.book);
+   const item=owned.get(book);
+   if(!item)return fail('Libro non disponibile',403);
+   return json({position:(await q('SELECT position FROM ml_activity WHERE customer=? AND book=? AND edition=?',customer,book,item.id).first())?.position||null});
+  }
+  return json({orders:await all('SELECT id,label,cents,paid,expires,revoked FROM ml_sales WHERE customer=? AND paid IS NOT NULL AND capture IS NOT NULL ORDER BY paid DESC',customer),icon:(await q('SELECT icon FROM ml_avatar WHERE customer=?',customer).first())?.icon||'📚',activity:await all('SELECT book,fav,position,edition FROM ml_activity WHERE customer=?',customer),
    inbox:await all('SELECT kind,body,reply,state,created FROM ml_inbox WHERE customer=? ORDER BY created DESC',customer),
    posts:await all("SELECT category,body,created FROM ml_posts WHERE category!='Dietro le quinte' OR ?=1 ORDER BY created DESC LIMIT 50",pass||isAdmin?1:0),
    reviews:await all("SELECT kind,body FROM ml_inbox WHERE kind LIKE 'review-%' AND state='Pubblicata' ORDER BY created DESC LIMIT 100"),

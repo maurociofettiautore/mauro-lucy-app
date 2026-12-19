@@ -53,9 +53,17 @@ function reader(data){
   }
   return;
  }
+ const iconLabel=el($('reader-name').parentNode,'span',data.icon+' · '+data.points.toLocaleString('it-IT')+' punti');iconLabel.className='ml-extra';
  const icons=box(panel,data.icon+'  Il tuo avatar · '+data.points.toLocaleString('it-IT')+' punti');
  const icon=select(icons,'Scegli il simbolo del tuo profilo',['📚','🐺','🐈‍⬛','🦇','🦊','🌙','🌹','🗝️','🦉']);icon.value=data.icon;
  action(icons,'Salva avatar',()=>({action:'icon',icon:icon.value}));
+ const history=box(panel,'I miei ordini · '+(data.orders||[]).length);
+ if(!(data.orders||[]).length)el(history,'p','Non hai ancora pagamenti completati.');
+ for(const r of data.orders||[]){
+  el(history,'h4',date(r.paid)+' · '+r.label);
+  el(history,'p',(r.cents/100).toFixed(2)+' € · '+(r.revoked?'Revocato':r.expires?'Scadenza '+date(r.expires):'Senza scadenza'));
+  el(history,'small','Riferimento '+r.id);
+ }
  const promo=box(panel,'Riscatta un libro in omaggio'),code=field(promo,'Codice promozionale',32);
  action(promo,'Riscatta',()=>({action:'redeem',code:code.value.trim().toUpperCase()}));
  const prizes=box(panel,'Richiedi un premio');
@@ -78,6 +86,14 @@ function reader(data){
 }
 function studio(data){
  const orders=$('ordini'),news=$('notifiche'),shop=$('storico-shop');
+ const stats=box(orders,'Letture e preferiti');
+ for(const book of data.books){
+  const row=data.stats?.find(x=>x.book===book.book);
+  el(stats,'p',book.title+' · '+(row?.started||0)+' letture iniziate · '+(row?.favorites||0)+' preferiti');
+ }
+ el(stats,'small','Conta gli account con una posizione sincronizzata per ciascun libro. Non comprende le anteprime.');
+ const versions=box(orders,'Archivio delle edizioni');
+ for(const v of data.versions||[])el(versions,'p',v.title+' · '+(v.active?'In catalogo':'Ritirata')+' · '+v.chars.toLocaleString('it-IT')+' caratteri');
  const promo=box(orders,'Crea un codice omaggio');
  const book=select(promo,'Edizione',data.books.map(b=>[b.book,b.title])),code=field(promo,'Codice · 6–32 lettere, numeri o trattini',32),quota=field(promo,'Numero di copie',4),expiry=field(promo,'Ultimo giorno valido',10);expiry.type='date';quota.type='number';quota.min=1;quota.max=1000;
  action(promo,'Crea codice',()=>book.value&&confirm('Concedere accesso gratuito senza scadenza a questa edizione per ogni codice riscattato?')&&({action:'promo',book:+book.value,code:code.value.trim().toUpperCase(),quota:+quota.value,expires:new Date(expiry.value+'T23:59:59').getTime()}));
@@ -129,7 +145,9 @@ function reset(){
 async function load(user){
  const seq=++generation;account=user;reset();
  if(!user){el(root,'p','Accedi per continuare.');return}
- const reload=el(root,'button','Aggiorna');reload.onclick=()=>load(auth.currentUser);
+ for(const target of admin?[root,$('storico-shop'),$('notifiche')]:[root]){
+  const reload=el(target,'button','Aggiorna');reload.onclick=()=>load(auth.currentUser);
+ }
  try{
   const data=await endpoint(api,{user});if(seq!==generation||user!==auth.currentUser)return;
   if(admin)studio(data);else reader(data);

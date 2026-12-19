@@ -129,11 +129,11 @@ function start(auth,sdk,config) {
       const edition=kind==='full'&&owned.find(x=>x.book_id===bookId)?.edition;
       const owner=user;
       let resume=null;
-      window.mlProgress=null;
+      window.mlFlush();window.mlProgress=null;
       if(edition){
-        const club=await call('/commerce/live/community').catch(()=>null);
+        const club=await call('/commerce/live/resume?book='+bookId).catch(()=>null);
         if(!sessionValid(seq))return;
-        const old=club?.activity.find(x=>x.book===bookId&&x.edition===edition);
+        const old=club;
         if(old?.position)resume=JSON.parse(old.position);
         let chain=Promise.resolve();
         window.mlProgress=({chapter,page,mark})=>{
@@ -178,6 +178,8 @@ function start(auth,sdk,config) {
       const notice=card.querySelector('.preview-notice');if(notice)notice.hidden=Boolean(publication?.prologue);
       text(status,book?(book.available?'Accesso '+(role==='admin'?'amministratore':'di prova')+' autorizzato':'Accesso autorizzato · testo non ancora caricato'):'🔒 Lettura integrale riservata');
       for(const b of card.querySelectorAll('.rent-action,.buy-action'))b.hidden=role==='admin'||Boolean(book)||(live&&!sales.books.includes(id));
+      const unavailable=role==='admin'||Boolean(book)||(live&&!sales.books.includes(id));
+      for(const field of card.querySelectorAll('label[for^=duration],.duration,output'))(field.tagName==='OUTPUT'?field.parentElement:field).hidden=unavailable;
       if(book?.paid){open.textContent='Leggi romanzo';text(status,'Accesso attivo · '+date(book.expires_at));}
       else if(live&&!book&&!sales.books.includes(id))text(status,'Titolo non disponibile per l’acquisto');
     }

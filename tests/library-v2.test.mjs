@@ -224,6 +224,11 @@ test('club: separate users, rewards, gifts, reviews, private posts, reading prog
  const pos={action:'progress',book:0,edition:'ed',chapter:3,page:2,mark:null};
  assert.equal((await member(pos)).status,200);
  assert.equal((await member(pos,'bob')).status,400);
+ assert.equal(JSON.parse((await run('live/resume?book=0','alice')).position).chapter,3);
+ assert.equal((await run('live/resume?book=0','bob')).status,403);
+ assert.equal((await staff()).stats[0].started,1);
+ assert.equal((await member()).orders.length,1);
+ assert.equal((await member(undefined,'bob')).orders.length,0);
  assert.equal((await member({action:'favorite',book:0,fav:true})).status,200);
  assert.equal(JSON.parse((await member()).activity[0].position).chapter,3);
  assert.equal((await member(undefined,'bob')).activity.length,0);
