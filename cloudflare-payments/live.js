@@ -1,3 +1,4 @@
+import {rewards} from './rewards.js';
 import {identityFor} from './identity.js';
 import {plans,membershipExpiry} from './library-v2.js';
 import {rentalPrices} from './rental-policy.js';
@@ -80,6 +81,10 @@ export async function live(req,env,json,titles,origin){
   if(!who)return json({error:'Accedi alla biblioteca'},401);
   const {customer,isAdmin,verified}=who;
   const b=post?await req.json():{};
+  if(path==='rewards'){
+   if(post||!ready)return json({error:'Saldo non disponibile'},post?405:503);
+   return json(await rewards(db,customer,Date.now()));
+  }
   if(path==='admin'){
    if(!isAdmin)return json({error:'Accesso negato'},403);
    if(post){

@@ -145,9 +145,30 @@ test('live sales require approved editions, verified captures and separate acces
   assert.equal(result.status,wrong?409:200);
   assert.equal((await run('library',user)).books.length,wrong?0:1);
  }
+ assert.equal((await run('rewards')).status,401);
+ assert.equal((await run('rewards','member',{points:50000})).status,405);
+ for(const uid of ['rent','reader','bad','owner'])assert.equal((await run('rewards',uid)).points,0);
+ for(let i=0;i<2;i++)assert.equal((await run('rewards','member')).points,1000);
+ const cap=db.sql.prepare("SELECT capture FROM ml_sales WHERE sku='plan:monthly' AND paid IS NOT NULL").get().capture;
+ await run('webhook',null,{event_type:'PAYMENT.CAPTURE.REFUNDED',resource:{links:[{rel:'up',href:'https://api-m.paypal.com/v2/payments/captures/'+cap}]}});
+ assert.equal((await run('rewards','member')).points,0);
+ db.sql.exec("UPDATE ml_sales SET revoked=NULL WHERE sku='plan:monthly'");
  await run('admin','owner',{...approve,active:false});
  assert.equal((await run('status')).paymentsEnabled,false);
  assert.equal((await run('read?book=0','member')).text,'edition 1');
  db.sql.exec("UPDATE ml_sales SET expires=1");
  assert.equal((await run('read?book=0','rent')).status,403);
+});
+
+import {loyalty} from '../cloudflare-payments/rewards.js';
+test('monthly accrual, leap year, no advance points, lifetime, no expiry of earned points',()=>{
+ const paid=Date.UTC(2028,0,31,9),feb=Date.UTC(2028,1,29,9);
+ for(const [plan,n] of Object.entries({monthly:1,quarterly:3,semiannual:6,annual:12,lifetime:61})){
+  const rows=[{sku:'plan:'+plan,paid}];
+  assert.equal(loyalty(rows,paid-1).points,0);
+  assert.equal(loyalty(rows,feb-1).months,1);
+  assert.equal(loyalty(rows,feb).months,Math.min(2,n));
+  assert.equal(loyalty(rows,feb).next,n>2?Date.UTC(2028,2,31,9):null);
+  assert.equal(loyalty(rows,Date.UTC(2033,0,31,9)).points,n*1000);
+ }
 });
