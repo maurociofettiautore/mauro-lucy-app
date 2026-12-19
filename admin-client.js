@@ -1,4 +1,4 @@
-import {setupReaders} from './readers-admin.js';
+import {setupReaders} from './readers-admin.js?v=20';
 import {endpoint,v2Supported} from './commerce-client.js';
 const config=await v2Supported();
 if(!config){await import('./admin-legacy.js');}
@@ -22,7 +22,7 @@ function start(auth,sdk){
     const me=await call('me');
     if(seq!==generation)return;
     if(me.role!=='admin'){lock('Accesso riservato agli amministratori.');return;}
-    admin=true;readers.refresh();$('admin-panel').hidden=false;$('admin-login').hidden=true;$('admin-logout').hidden=false;$('admin-status').textContent='Amministratore verificato · biblioteca e lettori';
+    admin=true;readers.refresh();$('admin-panel').hidden=false;document.dispatchEvent(new Event('ml-admin-ready'));$('admin-login').hidden=true;$('admin-logout').hidden=false;$('admin-status').textContent='Amministratore verificato · biblioteca e lettori';
     $('library-admin').hidden=false;$('library-admin-setup').hidden=me.ready;form.hidden=!me.ready;
     status.textContent=me.ready?'Archivio biblioteca inizializzato.':'Inizializza l’archivio aggiuntivo per i prologhi, i testi e gli abbonamenti di prova.';
     if(!me.ready)return;

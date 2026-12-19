@@ -188,3 +188,50 @@ test('monthly accrual, leap year, no advance points, lifetime, no expiry of earn
   assert.equal(loyalty(rows,Date.UTC(2033,0,31,9)).points,n*1000);
  }
 });
+
+test('club: separate users, rewards, gifts, reviews, private posts, reading progress and store imports',async()=>{
+ const db=database(),e={...env,DB:db};
+ const run=async(path,user,body)=>{
+  const headers={Origin:origin,Authorization:'Bearer '+token(user)};
+  const r=await worker.fetch(new Request(api+'/commerce/'+path,{method:body?'POST':'GET',headers,body:JSON.stringify(body)}),e);
+  return {status:r.status,...await r.json()};
+ };
+ const member=(body,user='alice')=>run('live/community',user,body);
+ const staff=body=>run('live/studio','owner',body);
+ await run('v2/admin/setup','owner',{});
+ assert.equal((await run('live/studio','alice')).status,403);
+ for(const u of ['alice','bob'])await run('live/profile',u,{nickname:u});
+ assert.equal((await staff()).status,200);
+ assert.equal((await member({action:'messaggio',text:'Ciao'})).status,200);
+ assert.equal((await member(undefined,'bob')).inbox.length,0);
+ assert.equal((await staff()).inbox[0].nickname,'alice');
+ assert.equal((await staff({action:'post',category:'Dietro le quinte',text:'Ciao'})).status,200);
+ assert.equal((await member()).posts.length,0);
+ assert.equal((await member({action:'reward',size:'S',points:10000})).status,403);
+ const customer=db.sql.prepare("SELECT customer FROM ml_readers WHERE nickname='alice'").get().customer;
+ db.sql.prepare("INSERT INTO ml_sales(id,customer,sku,label,cents,editions,created,paid,capture) VALUES('test',?,'plan:lifetime','Gold',10000,'[]',1,?,'ok')").run(customer,Date.now()-365*86400000);
+ assert.equal((await member()).posts.length,1);
+ assert.equal((await member({action:'reward',size:'S',points:10000})).status,200);
+ assert.equal((await member({action:'reward',size:'S',points:10000})).status,409);
+ db.sql.exec("INSERT INTO ml_editions VALUES('ed',0,'L’ombra che nessuno vede','Privato',1)");
+ const promo={action:'promo',book:0,code:'GIFT01',quota:1,expires:Date.now()+100000};
+ assert.equal((await staff({...promo,book:3})).status,400);
+ assert.equal((await staff(promo)).status,200);
+ assert.equal((await member({action:'redeem',code:promo.code})).status,200);
+ assert.equal((await member({action:'redeem',code:promo.code},'bob')).status,409);
+ assert.equal((await run('live/read?book=0','alice')).text,'Privato');
+ assert.equal((await run('live/read?book=0','bob')).status,403);
+ const pos={action:'progress',book:0,edition:'ed',chapter:3,page:2,mark:null};
+ assert.equal((await member(pos)).status,200);
+ assert.equal((await member(pos,'bob')).status,400);
+ assert.equal((await member({action:'favorite',book:0,fav:true})).status,200);
+ assert.equal(JSON.parse((await member()).activity[0].position).chapter,3);
+ assert.equal((await member(undefined,'bob')).activity.length,0);
+ assert.equal((await member({action:'review',book:0,rating:5,text:'Libro'})).status,200);
+ assert.equal((await member()).reviews.length,0);
+ const review=(await staff()).inbox.find(m=>m.kind==='review-0');
+ assert.equal((await staff({action:'reply',id:review.id,state:'Pubblicata',text:'Grazie'})).status,200);
+ assert.equal((await member()).reviews.length,1);
+ const shop={action:'shop',rows:[{store:'Hoplix',day:'2025-01-01',ref:'ORD1',cents:100}]};
+ await staff(shop);await staff(shop);assert.equal((await staff()).shop.length,1);
+});

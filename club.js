@@ -1,0 +1,141 @@
+import {endpoint} from './commerce-client.js';
+import {auth} from './firebase-config.js';
+import {onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/13.5.0/firebase-auth.js';
+const $=id=>document.getElementById(id),admin=!!$('admin-panel'),root=admin?$('ordini'):$('club');
+const api='/commerce/live/'+(admin?'studio':'community');
+const rewards={10000:'T-shirt',30000:'Felpa',40000:'Maglia a maniche lunghe',50000:'Tuta'};
+const date=t=>new Date(t).toLocaleDateString('it-IT');
+function el(p,tag,text=''){const e=document.createElement(tag);e.textContent=text;p.append(e);return e}
+function box(p,title){const d=el(p,'details');el(d,'summary',title);return d}
+function select(p,label,values){
+ const s=el(el(p,'label',label),'select');
+ for(const v of values){const [key,title]=Array.isArray(v)?v:[v,v];el(s,'option',title).value=key}return s
+}
+function field(p,label,max=1200){
+ const e=el(el(p,'label',label),max>100?'textarea':'input');e.maxLength=max;e.required=true;return e
+}
+let generation=0,account;
+function action(parent,label,prepare){
+ const b=el(parent,'button',label),msg=el(parent,'p');msg.setAttribute('role','status');
+ const user=account;
+ b.type='button';b.onclick=async()=>{
+  if(user!==auth.currentUser)return;
+  b.disabled=true;
+  try{
+   const body=prepare();if(!body)return;
+   msg.textContent='Salvataggio…';
+   await endpoint(api,{user,body});
+   if(user!==auth.currentUser)return;
+   if(body.action==='redeem'){location.assign('./digital-library.html#personale');return}
+   msg.textContent=body.action==='push'?'Richiesta accettata da OneSignal.':'Salvato. Premi Aggiorna per vedere lo stato.';
+   if(['favorite','hide','stop','icon'].includes(body.action))await load(user);
+   else {b.hidden=true;return}
+  }catch(e){msg.textContent=e.message}
+  finally{b.disabled=false}
+ };
+}
+function reader(data){
+ const panel=$('club'),cards=[...document.querySelectorAll('article[data-title]')];
+ if(cards.length){
+  for(const card of cards){
+   const book=Number(card.querySelector('.rent-action').dataset.book);
+   const area=el(card,'div');area.className='ml-extra';
+   const fav=!!data.activity.find(x=>x.book===book)?.fav;
+   action(area,fav?'♥ Rimuovi dai preferiti':'♡ Aggiungi ai preferiti',()=>({action:'favorite',book,fav:!fav}));
+   if(fav){const btn=el(panel,'button',card.querySelector('h3').textContent);btn.onclick=()=>{card.hidden=false;card.style.display='';card.scrollIntoView()}}
+   const d=box(area,'Recensioni');
+   const reviews=data.reviews.filter(r=>r.kind==='review-'+book);
+   if(!reviews.length)el(d,'p','Ancora nessuna recensione.');
+   for(const r of reviews)el(d,'p',r.body);
+   el(d,'small','Per chi ha accesso al libro. Dopo la moderazione il testo sarà visibile agli iscritti, senza nickname.');
+   const score=select(d,'Voto',[5,4,3,2,1]),review=field(d,'La tua recensione');
+   action(d,'Invia per revisione',()=>({action:'review',book,text:review.value,rating:+score.value}));
+  }
+  return;
+ }
+ const icons=box(panel,data.icon+'  Il tuo avatar · '+data.points.toLocaleString('it-IT')+' punti');
+ const icon=select(icons,'Scegli il simbolo del tuo profilo',['📚','🐺','🐈‍⬛','🦇','🦊','🌙','🌹','🗝️','🦉']);icon.value=data.icon;
+ action(icons,'Salva avatar',()=>({action:'icon',icon:icon.value}));
+ const promo=box(panel,'Riscatta un libro in omaggio'),code=field(promo,'Codice promozionale',32);
+ action(promo,'Riscatta',()=>({action:'redeem',code:code.value.trim().toUpperCase()}));
+ const prizes=box(panel,'Richiedi un premio');
+ el(prizes,'p','Una richiesta per soglia raggiunta. Il saldo è cumulativo. Attendi la conferma prima di fornire dati per la consegna.');
+ for(const [points,name] of Object.entries(rewards)){
+  const row=el(prizes,'article');el(row,'strong',name+' · '+Number(points).toLocaleString('it-IT')+' punti');
+  if(data.inbox.some(x=>x.kind==='reward-'+points)){el(row,'p','Richiesta registrata. Vedi i messaggi.');continue}
+  if(data.points<+points){el(row,'p','Mancano '+(+points-data.points)+' punti');continue}
+  const size=select(row,'Taglia',['XS','S','M','L','XL','XXL','3XL','Da concordare']);
+  action(row,'Richiedi '+name,()=>({action:'reward',points:+points,size:size.value}));
+ }
+ const inbox=box(panel,'Scrivi a Mauro e Lucy · '+data.inbox.length+' richieste');
+ const type=select(inbox,'Argomento',[['messaggio','Messaggio privato'],['assistenza','Assistenza ordini o premi'],['privacy','Dati personali o cancellazione account']]);
+ const text=field(inbox,'Messaggio privato · evita password e dati di pagamento');
+ action(inbox,'Invia',()=>({action:type.value,text:text.value}));
+ for(const m of data.inbox){el(inbox,'h4',date(m.created)+' · '+m.state);el(inbox,'p',m.body);if(m.reply)el(inbox,'strong',m.reply)}
+ const news=box(panel,'Notizie e dietro le quinte');
+ if(!data.posts.length)el(news,'p','Nessun aggiornamento disponibile.');
+ for(const item of data.posts){el(news,'h4',item.category+' · '+date(item.created));el(news,'p',item.body)}
+}
+function studio(data){
+ const orders=$('ordini'),news=$('notifiche'),shop=$('storico-shop');
+ const promo=box(orders,'Crea un codice omaggio');
+ const book=select(promo,'Edizione',data.books.map(b=>[b.book,b.title])),code=field(promo,'Codice · 6–32 lettere, numeri o trattini',32),quota=field(promo,'Numero di copie',4),expiry=field(promo,'Ultimo giorno valido',10);expiry.type='date';quota.type='number';quota.min=1;quota.max=1000;
+ action(promo,'Crea codice',()=>book.value&&confirm('Concedere accesso gratuito senza scadenza a questa edizione per ogni codice riscattato?')&&({action:'promo',book:+book.value,code:code.value.trim().toUpperCase(),quota:+quota.value,expires:new Date(expiry.value+'T23:59:59').getTime()}));
+ for(const c of data.codes){
+  el(promo,'p',c.code+' · '+(data.books.find(b=>b.book===c.book)?.title||'Edizione ritirata')+' · '+c.used+'/'+c.quota+' · '+date(c.expires));
+  if(c.expires>Date.now())action(promo,'Disattiva '+c.code,()=>confirm('Bloccare i nuovi riscatti?')&&({action:'stop',code:c.code}));
+ }
+ el(orders,'h3','Richieste e messaggi');
+ if(!data.inbox.length)el(orders,'p','Nessuna richiesta ricevuta.');
+ for(const m of data.inbox){
+  const prize=rewards[m.kind.slice(7)],review=m.kind.startsWith('review-');
+  const label=prize||(review?'Recensione · '+(data.books.find(b=>b.book===+m.kind.slice(7))?.title||'Titolo ritirato'):m.kind);
+  const d=box(orders,[date(m.created),m.nickname,label,m.state].join(' · '));
+  el(d,'p',m.body);if(m.reply)el(d,'p',m.reply);
+  const s=select(d,'Esito',prize?['Approvata','Spedita','Respinta']:review?['Pubblicata','Nascosta']:['Risposta inviata']),reply=field(d,'Risposta privata');
+  action(d,'Aggiorna richiesta',()=>confirm('Confermi lo stato '+s.value+'? Nessuna spedizione automatica.')&&({action:'reply',id:m.id,text:reply.value,state:s.value}));
+ }
+ const channel=select(news,'Bacheca',['Notizie','Prossime uscite','Podcast','Dietro le quinte']),body=field(news,'Testo per gli iscritti · dietro le quinte riservato ai piani attivi');
+ action(news,'Pubblica in app',()=>confirm('Pubblicare nella sezione '+channel.value+'?')&&({action:'post',category:channel.value,text:body.value}));
+ for(const item of data.posts){const d=box(news,item.category+' · '+date(item.created));el(d,'p',item.body);action(d,'Rimuovi dalla bacheca',()=>confirm('Eliminare questo aggiornamento?')&&({action:'hide',id:item.id}))}
+ el(news,'h3','Notifica push');
+ if(data.push){
+  const push=field(news,'Messaggio per tutti i dispositivi iscritti',180);
+  action(news,'Invia notifica',()=>confirm('Inviare ora a tutti gli iscritti?\n'+push.value)&&({action:'push',text:push.value,confirm:true}));
+ }else el(news,'p','Per gli invii push configura ONESIGNAL_REST_API_KEY nei segreti del Worker. La bacheca resta disponibile.');
+ const store=select(shop,'Negozio',['Fourthwall','Hoplix']);
+ const rows=field(shop,'Una riga per ordine in euro · riferimento;AAAA-MM-GG;importo · massimo 80 righe',10000);
+ rows.placeholder='ORD-123;2026-12-19;12,90';
+ action(shop,'Importa ordini',()=>{
+  const items=rows.value.trim().split(/\r?\n/).map(x=>{
+   const [ref,day,amount,...extra]=x.split(';').map(y=>y.trim());
+   if(extra.length||! /^-?\d+(?:[.,]\d{1,2})?$/.test(amount))throw Error('Controlla il formato degli importi.');
+   return {store:store.value,ref,day,cents:Math.round(Number(amount.replace(',','.'))*100)};
+  });
+  return confirm('Importare '+items.length+' righe? I riferimenti già presenti in questo negozio verranno aggiornati.')&&{action:'shop',rows:items}
+ });
+ for(const name of ['Fourthwall','Hoplix']){
+  const list=data.shop.filter(r=>r.store===name);
+  el(shop,'h3',name+' · '+list.length+' ordini · '+(list.reduce((a,b)=>a+b.cents,0)/100).toFixed(2)+' €');
+  for(const r of list)el(shop,'p',r.day+' · '+r.ref+' · '+(r.cents/100).toFixed(2)+' €');
+ }
+}
+function reset(){
+ for(const n of document.querySelectorAll('.ml-extra'))n.remove();
+ for(const id of admin?['ordini','notifiche','storico-shop']:['club']){
+  const p=$(id);p.replaceChildren();el(p,'h2',p.dataset.heading);
+ }
+}
+async function load(user){
+ const seq=++generation;account=user;reset();
+ if(!user){el(root,'p','Accedi per continuare.');return}
+ const reload=el(root,'button','Aggiorna');reload.onclick=()=>load(auth.currentUser);
+ try{
+  const data=await endpoint(api,{user});if(seq!==generation||user!==auth.currentUser)return;
+  if(admin)studio(data);else reader(data);
+ }catch(e){if(seq===generation)el(root,'p',e.message)}
+}
+if(admin){
+ onAuthStateChanged(auth,u=>{generation++;reset();if(u&&$('admin-panel').hidden===false)load(u)});
+ document.addEventListener('ml-admin-ready',()=>load(auth.currentUser));
+}else onAuthStateChanged(auth,load);

@@ -1,3 +1,4 @@
+import {community,gifts} from './community.js';
 import {profile,directory,profiles} from './readers.js';
 import {rewards} from './rewards.js';
 import {identityFor} from './identity.js';
@@ -111,9 +112,13 @@ export async function live(req,env,json,titles,origin){
   const owned=new Map();
   for(const s of sales)for(const e of JSON.parse(s.editions))if(!owned.has(e.book))owned.set(e.book,{...e,expires_at:s.expires});
   const pass=sales.find(s=>s.sku.startsWith('plan:'));
+  if(['library','read','order','community','studio'].includes(path)){
+   for(const g of await gifts(db,customer,titles))owned.set(g.book,{...g,expires_at:null});
+  }
+  if(path==='studio'||path==='community')return await community({db,env,b,path,post,json,who,owned,pass,editions,titles,now});
   if(!post&&path==='library'){
    const pending=(await db.prepare('SELECT paypal,label,cents FROM ml_sales WHERE customer=? AND paid IS NULL AND revoked IS NULL AND paypal IS NOT NULL AND created>? ORDER BY created DESC').bind(customer,now-10800000).all()).results;
-   return json({books:[...owned.values()].map(e=>({book_id:e.book,title:e.title,expires_at:e.expires_at,available:true,kind:'full'})),membership:pass?{plan:pass.sku.split(':')[1],expires_at:pass.expires}:null,pending});
+   return json({books:[...owned.values()].map(e=>({book_id:e.book,edition:e.id,title:e.title,expires_at:e.expires_at,available:true,kind:'full'})),membership:pass?{plan:pass.sku.split(':')[1],expires_at:pass.expires}:null,pending});
   }
   if(!post&&path==='read'){
    const book=url.searchParams.get('book'),e=book!==null&&owned.get(Number(book));

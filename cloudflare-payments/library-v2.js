@@ -102,7 +102,7 @@ export async function libraryV2(request,env,json,titles,origin,extra=[]) {
     if(request.method==='POST'&&path==='admin/text') {
       const body=await request.json(), id=bookNumber(String(body.bookId),titles);
       if(id===null||!['prologue','full','demo'].includes(body.kind)||body.confirm!==true||typeof body.text!=='string'||!body.text.trim()||
-         new TextEncoder().encode(body.text).byteLength>1500000||(body.kind==='prologue'&&body.text.length>30000)) return json({error:'Testo non valido o troppo lungo'},400);
+         new TextEncoder().encode(body.text).byteLength>1500000||(body.kind==='prologue'&&body.text.length>80000)) return json({error:'Testo non valido o troppo lungo'},400);
       await db.prepare('INSERT INTO ml_library_texts(book_id,kind,body,updated_at) VALUES(?,?,?,?) ON CONFLICT(book_id,kind) DO UPDATE SET body=excluded.body,updated_at=excluded.updated_at').bind(id,body.kind,body.text,Date.now()).run();
       return json({saved:true,kind:body.kind});
     }

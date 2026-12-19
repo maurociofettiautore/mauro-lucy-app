@@ -17,6 +17,10 @@ function start(auth,sdk,config) {
   let checkoutBusy=false;
   const sales=config.sales,live=sales?.paymentsEnabled===true;
   const euros=c=>(c/100).toLocaleString('it-IT',{style:'currency',currency:'EUR'});
+  if(!live){
+    $('sales-notice').textContent='Pagamenti reali non disponibili. Modalità di prova.';
+    $('plan-notice').textContent='I piani di prova non sbloccano libri a pagamento.';
+  }
   if(live){
     config.plans=sales.plans;
     $('sales-notice').textContent='PayPal · pagamenti reali in euro. Lettura nell’app con il tuo account.';
@@ -113,13 +117,32 @@ function start(auth,sdk,config) {
       const b=document.createElement('button');b.textContent='Conferma '+label(order.plan)+' · '+date(order.created_at);b.onclick=()=>capturePlan(order.paypal_order_id,b);holder.append(b);
     }
   }
+  let sync=null,timer;
+  window.mlFlush=()=>{clearTimeout(timer);const fn=sync;sync=null;if(fn)fn()};
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)window.mlFlush()});
   async function read(bookId,kind,button){
     const seq=generation;button.disabled=true;
     const card=cards.find(c=>Number(c.querySelector('.rent-action')?.dataset.book)===bookId), status=card.querySelector('.commerce-status');
     try{
       const data=kind==='prologue'?await endpoint('/commerce/v2/prologue?book='+bookId):await call((owned.find(b=>b.book_id===bookId)?.paid?'/commerce/live/read?book=':'/commerce/v2/read?book=')+bookId);
       if(!sessionValid(seq))return;
-      window.openLibraryText(data.title,data.text,data.kind,bookId);
+      const edition=kind==='full'&&owned.find(x=>x.book_id===bookId)?.edition;
+      const owner=user;
+      let resume=null;
+      window.mlProgress=null;
+      if(edition){
+        const club=await call('/commerce/live/community').catch(()=>null);
+        if(!sessionValid(seq))return;
+        const old=club?.activity.find(x=>x.book===bookId&&x.edition===edition);
+        if(old?.position)resume=JSON.parse(old.position);
+        let chain=Promise.resolve();
+        window.mlProgress=({chapter,page,mark})=>{
+          clearTimeout(timer);
+          sync=()=>{chain=chain.then(()=>sessionValid(seq)&&call('/commerce/live/community',{action:'progress',book:bookId,edition,chapter,page,mark},owner)).catch(()=>{if(sessionValid(seq))text($('reader-message'),'Posizione salvata solo su questo dispositivo.')})};
+          timer=setTimeout(window.mlFlush,1200);
+        };
+      }
+      window.openLibraryText(data.title,data.text,data.kind,bookId,(owner?.uid||'guest')+'-'+(edition||'local'),resume);
     }catch(e){if(sessionValid(seq))text(status,e.message);}
     finally{button.disabled=false;}
   }
@@ -127,7 +150,7 @@ function start(auth,sdk,config) {
     const bookId=Number(card.querySelector('.rent-action').dataset.book),status=card.querySelector('.commerce-status');
     const preview=document.createElement('button');preview.className='preview-action';preview.textContent='Leggi il prologo gratuito';preview.hidden=true;preview.onclick=()=>read(bookId,'prologue',preview);
     const open=document.createElement('button');open.className='read-action';open.textContent='Leggi';open.hidden=true;open.onclick=()=>read(bookId,'full',open);
-    const notice=[...card.querySelectorAll('p')].find(p=>p.textContent==='Anteprima gratuita in preparazione');if(notice)notice.classList.add('preview-notice');status.before(preview,open);
+    const notice=[...card.querySelectorAll('p')].find(p=>p.textContent==='Anteprima non disponibile');if(notice)notice.classList.add('preview-notice');status.before(preview,open);
     for(const b of card.querySelectorAll('.rent-action,.buy-action')){
       if(!live)b.textContent+=' · prova';
       b.onclick=async()=>{

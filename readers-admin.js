@@ -9,7 +9,7 @@ export function setupReaders(getUser){
   const n=document.createElement(tag);n.textContent=text;parent.append(n);return n;
  }
  function clear(){
-  serial++;report=null;group.replaceChildren();query.value='';filter.value='';$('reader-message').textContent='';
+  $('wallet').replaceChildren();$('ledger').replaceChildren();serial++;report=null;group.replaceChildren();query.value='';filter.value='';$('reader-message').textContent='';
   for(const name of ['users','active','gross','orders'])$('total-'+name).textContent='—';
  }
  function render(){
@@ -36,6 +36,32 @@ export function setupReaders(getUser){
    }
   }
  }
+ function finances(data){
+  const wallet=$('wallet'),ledger=$('ledger');
+  wallet.replaceChildren();ledger.replaceChildren();
+  const orders=data.readers.flatMap(p=>p.orders.map(o=>({...o,nick:p.nickname}))).sort((a,b)=>b.created-a.created);
+  add(wallet,'h3',euro(data.gross)+' · incassi lordi validi');
+  for(const [kind,title] of [['buy','Acquisti'],['rent','Noleggi'],['plan','Piani']]){
+   const rows=orders.filter(o=>o.kind===kind&&o.state==='Pagato');
+   add(wallet,'p',title+' · '+rows.length+' · '+euro(rows.reduce((n,r)=>n+r.cents,0)));
+  }
+  add(wallet,'small','Esclusi gli ordini esterni, le revoche e le prove. Per il netto, le commissioni e i trasferimenti consulta PayPal.');
+  add(wallet,'a',' Apri PayPal').href='https://www.paypal.com/';
+  const filter=add(ledger,'input','');filter.placeholder='Nickname, ordine, prodotto o stato';filter.setAttribute('aria-label',filter.placeholder);
+  const csv=add(ledger,'button','Esporta CSV'),list=add(ledger,'div','');
+  filter.oninput=()=>{
+   const rows=orders.filter(o=>[o.nick,o.label,o.id,o.state].join(' ').toLowerCase().includes(filter.value.trim().toLowerCase()));
+   list.replaceChildren();add(list,'p',rows.length+' movimenti');
+   for(const o of rows){
+    const row=add(list,'article','');add(row,'h3',o.nick+' · '+euro(o.cents));add(row,'p',o.label+' · '+o.state);add(row,'small',day(o.created)+' · '+o.id);
+   }
+   csv.onclick=()=>{
+    const lines=[['Data','Nickname','Riferimento','Prodotto','Stato','Centesimi EUR'],...rows.map(o=>[day(o.created),o.nick,o.id,o.label,o.state,o.cents])];
+    const url=URL.createObjectURL(new Blob(['\ufeff'+lines.map(r=>r.map(v=>'"'+String(v).replace(/^[=+@-]/,"'$&").replaceAll('"','""')+'"').join(';')).join('\r\n')],{type:'text/csv'}));
+    const a=document.createElement('a');a.href=url;a.download='biblioteca.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
+   };
+  };filter.oninput();
+ }
  async function refresh(){
   const user=getUser();if(!user)return;
   const seq=++serial;
@@ -48,12 +74,12 @@ export function setupReaders(getUser){
    $('total-active').textContent=data.active;
    $('total-gross').textContent=euro(data.gross);
    $('total-orders').textContent=data.count;
-   render();
+   finances(data);render();
   }catch{if(seq===serial){clear();$('reader-message').textContent='Elenco non disponibile. Premi Aggiorna per riprovare.'}}
  }
  query.oninput=filter.onchange=render;
  $('reader-refresh').onclick=refresh;
  $('go-readers').onclick=()=>document.querySelector('[data-target="utenti"]').click();
- document.querySelectorAll('[data-target="utenti"],[data-target="dashboard"]').forEach(b=>b.addEventListener('click',refresh));
+ document.querySelectorAll('[data-target="utenti"],[data-target="dashboard"],[data-target="pagamenti"],[data-target="storico-generale"]').forEach(b=>b.addEventListener('click',refresh));
  return {refresh,clear};
 }
