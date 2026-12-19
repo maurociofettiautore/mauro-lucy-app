@@ -27,6 +27,9 @@ function start(auth,sdk,config) {
     if(checkoutBusy)return;
     const seq=generation;checkoutBusy=true;button.disabled=true;
     try{
+      const profile=await call('/commerce/live/profile');
+      if(!sessionValid(seq))return;
+      if(!profile.nickname){location.assign('./index.html#account');return;}
       const data=await call('/commerce/live/order',body);
       if(!sessionValid(seq)||!/^[A-Z0-9]{8,32}$/.test(data.orderId))return;
       location.assign('https://www.paypal.com/checkoutnow?token='+data.orderId);
@@ -64,7 +67,7 @@ function start(auth,sdk,config) {
       }
     }
   }
-  panel.innerHTML='<h2>La mia libreria</h2><p id="account-status" role="status">Verifica account in corso…</p><div id="library-login"><a href="./index.html#account">Accedi o registrati nella Home</a> <button id="library-google">Accedi con Google</button></div><button id="account-logout" hidden>Esci</button><button id="library-refresh" hidden>Aggiorna biblioteca</button><div id="owned-books"></div>';
+  panel.innerHTML='<h2>La mia libreria</h2><p id="account-status" role="status">Verifica account in corso…</p><div id="library-login"><a href="./index.html#account">Accedi o registrati nella Home</a> <button id="library-google">Accedi con Google</button></div><button id="account-logout" hidden>Esci</button><button id="library-refresh" hidden>Aggiorna biblioteca</button><div id="nickname-banner" hidden><a href="./index.html#account">Scegli un nickname per completare il profilo e ordinare</a></div><div id="owned-books"></div>';
   member.hidden=false;
   const call=(path,body,account=user)=>endpoint(path,{user:account,body});
   const label=plan=>config.plans[plan]?.title||plan;
@@ -191,6 +194,9 @@ function start(auth,sdk,config) {
     generation++;window.closeLibraryText?.();user=account;role='';membership=null;owned=[];$('membership-pending').replaceChildren();
     $('library-login').hidden=Boolean(user);$('account-logout').hidden=!user;$('library-refresh').hidden=!user;
     text($('account-status'),user?'Verifica account in corso…':'Accedi con lo stesso account della Home.');
+    $('nickname-banner').hidden=true;
+    const current=generation;
+    if(user)call('/commerce/live/profile').then(p=>{if(sessionValid(current))$('nickname-banner').hidden=!!p.nickname;}).catch(()=>{});
     renderBooks();renderPlans();
     refresh().catch(e=>text($('account-status'),e.message));
   },()=>text($('account-status'),'Servizio account non disponibile'));
