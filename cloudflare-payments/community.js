@@ -79,14 +79,17 @@ export async function community({db,env,b,path,post,json,who,owned,pass,editions
    if(!env.ONESIGNAL_REST_API_KEY)return fail('Chiave OneSignal assente.',503);
    try{
     const response=await fetch('https://api.onesignal.com/notifications?app_id=6484e331-51bf-44e1-a6b9-bc06f8587e10&limit=1',{
-     headers:{Authorization:'Key '+env.ONESIGNAL_REST_API_KEY},signal:AbortSignal.timeout(10000),redirect:'error'
+     headers:{Authorization:'Key '+env.ONESIGNAL_REST_API_KEY},redirect:'manual'
     });
-    if(response.ok&&Array.isArray((await response.json()).notifications))return ok();
-    return fail('Verifica OneSignal non riuscita. Controlla chiave e permessi.',502);
+    if(response.ok){
+     const data=await response.json().catch(()=>null);
+     return Array.isArray(data?.notifications)?ok():fail('Risposta OneSignal inattesa.',502);
+    }
+    return fail('OneSignal HTTP '+response.status+'. Controlla chiave e permessi.',502);
    }catch{return fail('OneSignal non raggiungibile.',502)}
   }
   if(b.action==='push'&&body&&body.length<=180&&b.confirm===true&&env.ONESIGNAL_REST_API_KEY){
-   const result=await fetch('https://api.onesignal.com/notifications',{method:'POST',headers:{Authorization:'Key '+env.ONESIGNAL_REST_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({app_id:'6484e331-51bf-44e1-a6b9-bc06f8587e10',target_channel:'push',included_segments:['Subscribed Users'],contents:{en:body,it:body},headings:{en:'Mauro & Lucy',it:'Mauro & Lucy'}})});
+   const result=await fetch('https://api.onesignal.com/notifications',{redirect:'manual',method:'POST',headers:{Authorization:'Key '+env.ONESIGNAL_REST_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({app_id:'6484e331-51bf-44e1-a6b9-bc06f8587e10',target_channel:'push',included_segments:['Subscribed Users'],contents:{en:body,it:body},headings:{en:'Mauro & Lucy',it:'Mauro & Lucy'}})});
    return result.ok&&(await result.json()).id?ok():fail('Invio non confermato da OneSignal',502);
   }
   if(b.action==='promo'&&validCode(b.code)&&Number.isInteger(b.quota)&&b.quota>0&&b.quota<=1000&&Number.isSafeInteger(b.expires)&&b.expires>now){
