@@ -309,7 +309,10 @@ test('Signed Fourthwall events, test isolation, deduplication and Hoplix read-on
   return (await worker.fetch(new Request(api+'/hooks/fourthwall',{method:'POST',body,headers:{'X-Fourthwall-Hmac-SHA256':sig}}),env)).status;
  };
  assert.equal(await send(event,'wrong'),401);
+ assert.equal(await send({...event,testMode:true},'wrong'),401);
+ assert.equal((await overview(env)).status.length,0);
  assert.equal(await send({...event,testMode:true}),200);
+ assert.equal((await overview(env)).status[0].store,'Fourthwall · Test');
  assert.equal((await overview(env)).orders.length,0);
  for(let i=0;i<2;i++)assert.equal(await send(event),200);
  assert.equal((await overview(env)).orders[0].total,'15 USD');

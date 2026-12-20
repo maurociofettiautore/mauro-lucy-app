@@ -24,6 +24,11 @@ export async function fourthwall(req,env,json){
  if(!await crypto.subtle.verify('HMAC',key,Uint8Array.from(atob(sig),c=>c.charCodeAt(0)),raw))return json({},401);
  let e;
  try{e=JSON.parse(new TextDecoder().decode(raw))}catch{return json({},400)}
+ if(e?.testMode===true){
+  await init(db);
+  await mark(db,'Fourthwall · Test','Firma verificata, nessun ordine importato').run();
+  return json({ignored:true});
+ }
  if(e?.testMode!==false||e.type!=='ORDER_PLACED')return json({ignored:true});
  const d=e.data,t=d?.amounts?.total,stamp=Date.parse(d?.createdAt||e.createdAt);
  if(!valid(d?.id)||!Number.isFinite(stamp)||!Number.isFinite(t?.value)||t.value<0||!/^[A-Z]{3}$/.test(t.currency))return json({},422);
