@@ -23,6 +23,7 @@ OneSignalDeferred.push(async function(OneSignal) {
       serviceWorkerParam: { scope: "/mauro-lucy-app/push/onesignal/" },
       notifyButton: { enable: false }
     });
+    window.mlPushDevice=()=>OneSignal.User.PushSubscription.optedIn?OneSignal.User.PushSubscription.id:null;
     const refresh = () => {
       const active = OneSignal.User.PushSubscription.optedIn;
       const denied = typeof Notification !== "undefined" && Notification.permission === "denied";
@@ -79,7 +80,7 @@ body .featured-release{display:grid;grid-template-columns: minmax(0,240px) minma
 :is(#club,.ml-extra,#ordini,#storico-shop,#notifiche) textarea{width:100%;min-height:110px}
 :is(#club,.ml-extra,#ordini,#storico-shop,#notifiche) summary{padding:15px 0;color:#e3c18a;border-top:1px solid #553237;cursor:pointer}
 [hidden]{display:none!important}
-</style><script type="module" src="./club.js?v=25"></script><style>
+</style><script type="module" src="./club.js?v=26"></script><style>
 #install-guide{margin:12px auto;text-align:left;max-width:540px}
 #install-guide summary{color:#ebc688;cursor:pointer;padding:14px 0}
 #install-guide a{color:#ebc688}

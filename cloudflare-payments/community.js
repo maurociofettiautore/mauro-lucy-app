@@ -52,7 +52,7 @@ export async function community({db,env,b,path,post,json,who,owned,pass,editions
    if(!item)return fail('Libro non disponibile',403);
    return json({position:(await q('SELECT position FROM ml_activity WHERE customer=? AND book=? AND edition=?',customer,book,item.id).first())?.position||null});
   }
-  return json({orders:await all('SELECT id,label,cents,paid,expires,revoked FROM ml_sales WHERE customer=? AND paid IS NOT NULL AND capture IS NOT NULL ORDER BY paid DESC',customer),icon:(await q('SELECT icon FROM ml_avatar WHERE customer=?',customer).first())?.icon||'📚',activity:await all('SELECT book,fav,position,edition FROM ml_activity WHERE customer=?',customer),
+  return json({canTestPush:!!(isAdmin&&env.ONESIGNAL_REST_API_KEY),orders:await all('SELECT id,label,cents,paid,expires,revoked FROM ml_sales WHERE customer=? AND paid IS NOT NULL AND capture IS NOT NULL ORDER BY paid DESC',customer),icon:(await q('SELECT icon FROM ml_avatar WHERE customer=?',customer).first())?.icon||'📚',activity:await all('SELECT book,fav,position,edition FROM ml_activity WHERE customer=?',customer),
    inbox:await all('SELECT id,kind,body,reply,state,created FROM ml_inbox WHERE customer=? ORDER BY created DESC',customer),
    posts:await all("SELECT category,body,created FROM ml_posts WHERE category!='Dietro le quinte' OR ?=1 ORDER BY created DESC LIMIT 50",pass||isAdmin?1:0),
    reviews:await all("SELECT kind,body FROM ml_inbox WHERE kind LIKE 'review-%' AND state='Pubblicata' ORDER BY created DESC LIMIT 100"),
@@ -75,6 +75,15 @@ export async function community({db,env,b,path,post,json,who,owned,pass,editions
    await q('INSERT INTO ml_posts VALUES(?,?,?,?)',crypto.randomUUID(),b.category,body,now).run();return ok();
   }
   if(b.action==='hide'&&id){await q('DELETE FROM ml_posts WHERE id=?',id).run();return ok()}
+  if(b.action==='push-device'){
+   if(!env.ONESIGNAL_REST_API_KEY||typeof b.subscription!=='string'||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(b.subscription))return fail('Attiva prima le notifiche su questo dispositivo.');
+   const result=await fetch('https://api.onesignal.com/notifications',{
+    method:'POST',redirect:'manual',headers:{Authorization:'Key '+env.ONESIGNAL_REST_API_KEY,'Content-Type':'application/json'},
+    body:JSON.stringify({app_id:'6484e331-51bf-44e1-a6b9-bc06f8587e10',target_channel:'push',
+     include_subscription_ids:[b.subscription],headings:{en:'Mauro & Lucy'},contents:{en:'Prova riuscita. Questo dispositivo riceve le notifiche di Mauro & Lucy.'}})
+   });
+   return result.ok&&(await result.json()).id?ok():fail('Prova non accettata. Controlla i permessi delle notifiche.',502);
+  }
   if(b.action==='push-check'){
    if(!env.ONESIGNAL_REST_API_KEY)return fail('Chiave OneSignal assente.',503);
    try{

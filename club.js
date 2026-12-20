@@ -67,6 +67,23 @@ function reader(data){
   }
   return;
  }
+ if(data.canTestPush&&$('push-toggle')){
+  const area=el($('notifiche'),'div');area.className='ml-extra';
+  const test=el(area,'button','Prova solo su questo dispositivo');test.type='button';test.className='button';
+  const result=el(area,'p');result.setAttribute('role','status');
+  const owner=account;
+  test.onclick=async()=>{
+   const subscription=window.mlPushDevice?.();
+   if(owner!==auth.currentUser)return;
+   if(!subscription){result.textContent='Attiva le notifiche e attendi la conferma prima della prova.';return}
+   test.disabled=true;result.textContent='Invio della prova…';
+   try{
+    await endpoint('/commerce/live/studio',{user:owner,body:{action:'push-device',subscription}});
+    result.textContent='OneSignal ha accettato la prova. Controlla il Centro notifiche del dispositivo.';
+   }catch(e){result.textContent=e.message}
+   finally{test.disabled=false}
+  };
+ }
  const iconLabel=el($('reader-name').parentNode,'span',data.icon+' · '+data.points.toLocaleString('it-IT')+' punti');iconLabel.className='ml-extra';
  const icons=box(panel,data.icon+'  Il tuo avatar · '+data.points.toLocaleString('it-IT')+' punti');
  const icon=select(icons,'Scegli il simbolo del tuo profilo',['📚','🐺','🐈‍⬛','🦇','🦊','🌙','🌹','🗝️','🦉']);icon.value=data.icon;
@@ -105,6 +122,15 @@ function reader(data){
 }
 function studio(data){
  const orders=$('ordini'),news=$('notifiche'),shop=$('storico-shop');
+ const audit=box(orders,'Verifiche per il lancio · promemoria per il consulente');
+ el(audit,'p','Vendita diretta di libri digitali in euro con PayPal. Lettura online senza download, noleggi di 7, 15, 30 o 60 giorni e cinque piani a pagamento unico, incluso Lifetime Gold. Per il merchandising gli ordini arrivano da Fourthwall e Hoplix.');
+ el(audit,'h4','Commercialista');
+ el(audit,'p','Chiarire inquadramento fiscale, apertura e decorrenza della partita IVA, aliquote per ciascuna offerta, clienti esteri, eventuale OSS e documenti da emettere. Distinguere incassi PayPal, commissioni, rimborsi e compensi dei negozi esterni. Portare i contratti dei negozi e il riepilogo delle transazioni, incluso il test da 0,99 €.');
+ el(audit,'h4','Contratti e premi');
+ el(audit,'p','Verificare conferma del contratto su supporto durevole, recesso, accesso immediato, durata di Lifetime Gold e rimedi se il servizio cessa. Verificare con un professionista se i premi fisici legati ai mesi pagati richiedono un regolamento e adempimenti per operazioni a premio.');
+ el(audit,'h4','Privacy');
+ el(audit,'p','Convalidare basi giuridiche, conservazione e cancellazione per ogni categoria di dati, informative e consensi per le notifiche promozionali. Verificare ruoli, accordi e trasferimenti internazionali per GitHub Pages, Firebase, Cloudflare, PayPal, OneSignal e negozi.');
+ el(audit,'a','Apri le informazioni pubblicate per i lettori').href='./info.html';
  const stats=box(orders,'Letture e preferiti');
  for(const book of data.books){
   const row=data.stats?.find(x=>x.book===book.book);

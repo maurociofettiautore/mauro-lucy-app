@@ -46,3 +46,17 @@ test('OneSignal diagnostics only read notifications for the admin and never expo
  assert.equal((await check(false)).status,403);assert.equal(calls,0);
  assert.deepEqual((await check(true)).body,{ok:true});assert.equal(calls,1);
 });
+test('Admin phone test has one target and no broadcast fallback',async t=>{
+ const old=globalThis.fetch;t.after(()=>globalThis.fetch=old);
+ const id='12345678-1234-1234-1234-123456789012';
+ const calls=[];
+ globalThis.fetch=async (url,options)=>{calls.push(JSON.parse(options.body));return Response.json({id:'stub'})};
+ const check=(isAdmin,subscription)=>community({env:{ONESIGNAL_REST_API_KEY:'fixture'},who:{isAdmin},post:true,path:'studio',b:{action:'push-device',subscription},json:(body,status=200)=>({body,status})});
+ assert.equal((await check(false,id)).status,403);
+ for(const invalid of [null,'',[id],id+','+id])assert.equal((await check(true,invalid)).status,400);
+ assert.equal(calls.length,0);
+ assert.equal((await check(true,id)).status,200);
+ assert.equal(calls.length,1);
+ assert.deepEqual(calls[0].include_subscription_ids,[id]);
+ assert.equal(calls[0].included_segments,undefined);
+});
