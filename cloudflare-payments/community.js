@@ -1,3 +1,4 @@
+import {overview,hoplix} from './shops.js';
 import {rewards} from './rewards.js';
 import {profiles} from './readers.js';
 
@@ -40,6 +41,7 @@ export async function community({db,env,b,path,post,json,who,owned,pass,editions
    versions:await all("SELECT book,title,active,length(body) AS chars FROM ml_editions ORDER BY rowid DESC"),
    inbox:await all('SELECT i.id,i.kind,i.body,i.reply,i.state,i.created,r.nickname FROM ml_inbox i LEFT JOIN ml_readers r ON r.customer=i.customer ORDER BY i.created DESC'),
    posts:await all('SELECT * FROM ml_posts ORDER BY created DESC'),
+   external:await overview(env).catch(()=>null),
    shop:await all('SELECT * FROM ml_shop ORDER BY day DESC'),
    codes:await all('SELECT p.code,p.book,p.quota,p.expires,count(g.customer) AS used FROM ml_promos p LEFT JOIN ml_gifts g ON g.code=p.code GROUP BY p.code'),
    push:!!env.ONESIGNAL_REST_API_KEY,books:editions.map(e=>({book:e.book,title:e.title}))
@@ -83,6 +85,7 @@ export async function community({db,env,b,path,post,json,who,owned,pass,editions
    return (result.meta?.changes??result.changes)?ok():fail('Codice già in uso',409);
   }
   if(b.action==='stop'&&validCode(b.code)){await q('UPDATE ml_promos SET expires=? WHERE code=?',now,b.code).run();return ok()}
+  if(b.action==='sync-hop')return await hoplix(env)?ok():fail('Controlla le chiavi e la connessione Hoplix',502);
   if(b.action==='shop'&&Array.isArray(b.rows)&&b.rows.length&&b.rows.length<=80&&b.rows.every(r=>['Fourthwall','Hoplix'].includes(r.store)&&/^[A-Za-z0-9#_-]{1,70}$/.test(r.ref||'')&&Number.isInteger(r.cents)&&Math.abs(r.cents)<=10000000&&/^\d{4}-\d{2}-\d{2}$/.test(r.day)&&Date.parse(r.day)<=now)){
    await db.batch(b.rows.map(r=>q('INSERT INTO ml_shop VALUES(?,?,?,?) ON CONFLICT(store,ref) DO UPDATE SET cents=excluded.cents,day=excluded.day',r.store,r.ref,r.cents,r.day)));return ok();
   }

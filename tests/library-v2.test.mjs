@@ -240,3 +240,31 @@ test('club: separate users, rewards, gifts, reviews, private posts, reading prog
  const shop={action:'shop',rows:[{store:'Hoplix',day:'2025-01-01',ref:'ORD1',cents:100}]};
  await staff(shop);await staff(shop);assert.equal((await staff()).shop.length,1);
 });
+
+test('Signed Fourthwall events, test isolation, deduplication and Hoplix read-only sync',async t=>{
+ const {overview,hoplix}=await import('../cloudflare-payments/shops.js');
+ const env={DB:database(),FOURTHWALL_WEBHOOK_SECRET:'fixture',HOPLIX_API_KEY:'fixture',HOPLIX_SECRET_KEY:'fixture'};
+ const event={type:'ORDER_PLACED',testMode:false,createdAt:new Date().toISOString(),data:{id:'abcd',amounts:{total:{value:15,currency:'USD'}}}};
+ const send=async (e,key='fixture')=>{
+  const body=JSON.stringify(e),sig=(await import('node:crypto')).createHmac('sha256',key).update(body).digest('base64');
+  return (await worker.fetch(new Request(api+'/hooks/fourthwall',{method:'POST',body,headers:{'X-Fourthwall-Hmac-SHA256':sig}}),env)).status;
+ };
+ assert.equal(await send(event,'wrong'),401);
+ assert.equal(await send({...event,testMode:true}),200);
+ assert.equal((await overview(env)).orders.length,0);
+ for(let i=0;i<2;i++)assert.equal(await send(event),200);
+ assert.equal((await overview(env)).orders[0].total,'15 USD');
+ const original=globalThis.fetch;
+ t.after(()=>{globalThis.fetch=original});
+ let state='pending';
+ globalThis.fetch=async (url,options)=>{
+  assert.equal(url,'https://api.hoplix.com/v1/list-orders');
+  assert.deepEqual(JSON.parse(options.body),{api:'fixture',secret:'fixture'});
+  return Response.json({status:200,'order-list':[{'order-id':'abc','order-status':state,'shipping-code':'private'}]});
+ };
+ assert.ok(await hoplix(env));state='shipped';await worker.scheduled({},env);
+ const result=await overview(env);
+ assert.equal(result.orders.length,2);
+ assert.equal(result.orders.find(r=>r.store==='Hoplix').state,state);
+ assert.ok(!JSON.stringify(result).includes('private'));
+});

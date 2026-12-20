@@ -1,3 +1,4 @@
+import {fourthwall,hoplix} from "./shops.js";
 import {live,liveSchema} from "./live.js";
 import {identityFor} from "./identity.js";
 import {libraryV2} from "./library-v2.js";
@@ -6,11 +7,13 @@ const prices = Object.freeze({7:99,15:149,30:199,60:299});
 const titles = Object.freeze(["L’ombra che nessuno vede","The Keys of Fifth Street","I segreti oscuri della reginetta","MONIQUE","JIKININKI – I 30 giorni della fame","Jeffrey Dahmer","Al Capone","Lizzie Borden","Ed Gein","Hello Kitty"]);
 const origin = "https://maurociofettiautore.github.io";
 export default {
+  async scheduled(event,env){await hoplix(env)},
   async fetch(request, env) {
     const url = new URL(request.url);
     const headers = {"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Vary":"Origin"};
     if(request.headers.get("Origin")===origin) Object.assign(headers,{"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Methods":"GET, POST, OPTIONS","Access-Control-Allow-Headers":"Content-Type, Authorization"});
     const json=(data,status=200)=>Response.json(data,{status,headers});
+    if(url.pathname==="/hooks/fourthwall")return fourthwall(request,env,json);
     if(request.method==="GET" && url.pathname==="/commerce/status"){
       try {
         if(!env.DB) return json({databaseConnected:false,schemaReady:false,paymentsEnabled:false},503);

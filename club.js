@@ -119,6 +119,18 @@ function studio(data){
   const push=field(news,'Messaggio per tutti i dispositivi iscritti',180);
   action(news,'Invia notifica',()=>confirm('Inviare ora a tutti gli iscritti?\n'+push.value)&&({action:'push',text:push.value,confirm:true}));
  }else el(news,'p','Per gli invii push configura ONESIGNAL_REST_API_KEY nei segreti del Worker. La bacheca resta disponibile.');
+ const ext=data.external;
+ el(shop,'h3','Ordini automatici');
+ if(ext){
+  el(shop,'p',ext.fw?'Fourthwall · chiave presente':'Fourthwall · manca FOURTHWALL_WEBHOOK_SECRET');
+  el(shop,'p','Evento ORDER_PLACED · https://mauro-lucy-payments.mauro-ciofetti-1993.workers.dev/hooks/fourthwall');
+  el(shop,'p',ext.hop?'Hoplix · controllo ogni ora':'Hoplix · configura HOPLIX_API_KEY e HOPLIX_SECRET_KEY nei segreti del Worker');
+  if(ext.hop)action(shop,'Aggiorna Hoplix',()=>({action:'sync-hop'}));
+  for(const s of ext.status)el(shop,'p',s.store+' · '+s.state+' · '+date(s.stamp));
+  el(shop,'p','Ultimi 100 ordini ricevuti o aggiornati. Gli importi Fourthwall sono lordi nella valuta originale. Hoplix mostra lo stato. Queste righe non si sommano agli incassi.');
+  for(const r of ext.orders)el(shop,'p',[date(r.seen),r.store,r.ref,r.state,r.total].filter(Boolean).join(' · '));
+ }else el(shop,'p','Sincronizzazione non disponibile');
+ el(shop,'h3','Riepilogo manuale in euro');
  const store=select(shop,'Negozio',['Fourthwall','Hoplix']);
  const rows=field(shop,'Una riga per ordine in euro · riferimento;AAAA-MM-GG;importo · massimo 80 righe',10000);
  rows.placeholder='ORD-123;2026-12-19;12,90';

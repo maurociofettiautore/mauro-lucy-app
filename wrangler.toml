@@ -12,3 +12,6 @@ PAYPAL_SANDBOX_ORDERS = "true"
 binding = "DB"
 database_name = "mauro-lucy-commerce"
 database_id = "1a69dda4-4f9f-4a57-8629-2f69d85297a1"
+
+[triggers]
+crons = ["17 * * * *"]
