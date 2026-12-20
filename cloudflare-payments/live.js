@@ -126,7 +126,7 @@ export async function live(req,env,json,titles,origin){
   if(path==='resume'&&!post&&url.searchParams.has('book'))b.book=url.searchParams.get('book');
   if(path==='studio'||path==='community'||(path==='resume'&&!post))return await community({db,env,b,path,post,json,who,owned,pass,editions,titles,now});
   if(!post&&path==='library'){
-   const pending=(await db.prepare('SELECT paypal,label,cents FROM ml_sales WHERE customer=? AND paid IS NULL AND revoked IS NULL AND paypal IS NOT NULL AND created>? ORDER BY created DESC').bind(customer,now-10800000).all()).results;
+   const pending=(await db.prepare('SELECT paypal,label,cents,capturing FROM ml_sales WHERE customer=? AND paid IS NULL AND revoked IS NULL AND paypal IS NOT NULL AND (created>? OR capturing IS NOT NULL) ORDER BY created DESC').bind(customer,now-10800000).all()).results;
    return json({books:[...owned.values()].map(e=>({book_id:e.book,edition:e.id,title:e.title,expires_at:e.expires_at,available:true,kind:'full'})),membership:pass?{plan:pass.sku.split(':')[1],expires_at:pass.expires}:null,pending});
   }
   if(!post&&path==='read'){
@@ -134,6 +134,31 @@ export async function live(req,env,json,titles,origin){
    if(!e)return json({error:'Accesso riservato'},403);
    const row=await db.prepare('SELECT body FROM ml_editions WHERE id=? AND book=?').bind(e.id,e.book).first();
    return row?json({title:e.title,text:row.body,kind:'full'}):json({},404);
+  }
+  // A read-only PayPal check can recover an already paid order even after
+  // a lost response, a catalog change or a temporary checkout suspension.
+  if(post&&path==='check-order'&&validId(b.orderId)&&configured(env)&&verified&&!isAdmin){
+   const sale=await db.prepare('SELECT * FROM ml_sales WHERE paypal=? AND customer=? AND revoked IS NULL').bind(b.orderId,customer).first();
+   if(!sale)return json({},404);
+   if(sale.paid)return json({completed:true});
+   if(b.cents!==sale.cents)return json({error:'Importo non valido'},409);
+   const pp=await api(env);
+   const order=await pp('/v2/checkout/orders/'+sale.paypal);
+   if(order.id!==sale.paypal)return json({error:'Ordine PayPal non riconosciuto'},409);
+   const state=order.status;
+   if(state==='COMPLETED'){
+    if(await settle(db,sale,order))return json({completed:true});
+    return json({error:'Pagamento da verificare. Non pagare di nuovo. Contatta l’assistenza.'},409);
+   }
+   if(state==='VOIDED'){
+    await db.prepare('UPDATE ml_sales SET revoked=? WHERE id=? AND paid IS NULL').bind(now,sale.id).run();
+    return json({state});
+   }
+   const items=JSON.parse(sale.editions);
+   if(items.some(e=>!editions.some(a=>a.id===e.id))||(sale.sku.startsWith('plan:')?(pass||items.length!==editions.length):owned.has(items[0].book)))return json({error:'Offerta cambiata o già attiva. Contatta l’assistenza.'},409);
+   if(!active||now-sale.created>=10800000)return json({error:'Ordine da verificare con l’assistenza. Non pagare di nuovo.'},409);
+   const url=['PAYER_ACTION_REQUIRED','CREATED','SAVED'].includes(state)&&!sale.capturing?approval(order):null;
+   return json({state,approvalUrl:url});
   }
   if(!post||!active||!verified||isAdmin)return json({error:'Pagamento non disponibile per questo account'},403);
   const keys=editions.map(e=>e.id).join(',');
@@ -178,7 +203,7 @@ export async function live(req,env,json,titles,origin){
    await db.prepare('UPDATE ml_sales SET revoked=? WHERE customer=? AND paypal=? AND paid IS NULL AND capturing IS NULL').bind(now,customer,b.orderId).run();
    return json({ok:true});
   }
-  if((path==='check-order'||path==='capture')&&validId(b.orderId)){
+  if(path==='capture'&&validId(b.orderId)){
    const s=await db.prepare('SELECT * FROM ml_sales WHERE paypal=? AND customer=? AND revoked IS NULL').bind(b.orderId,customer).first();
    if(!s)return json({},404);
    if(s.paid)return json({completed:true});
@@ -187,16 +212,10 @@ export async function live(req,env,json,titles,origin){
      (s.sku.startsWith('plan:')?(pass||items.map(e=>e.id).join(',')!==keys):owned.has(items[0].book)))return json({error:'Offerta cambiata o già attiva'},409);
    const pp=await api(env),endpoint='/v2/checkout/orders/'+s.paypal;
    let order=await pp(endpoint);
-   if(path==='check-order'){
-    if(order.id!==s.paypal)return json({error:'Ordine PayPal non riconosciuto'},409);
-    const state=order.status;
-    const url=['PAYER_ACTION_REQUIRED','CREATED','SAVED'].includes(state)&&!s.capturing?approval(order):null;
-    return json({state,approvalUrl:url});
-   }
    if(order.status==='APPROVED'){
     const u=order.purchase_units?.[0];
     if(order.id!==s.paypal||order.intent!=='CAPTURE'||order.purchase_units?.length!==1||u?.reference_id!==s.id||u.amount?.currency_code!=='EUR'||u.amount.value!==money(s.cents).value)return json({},409);
-    if(!await db.prepare('UPDATE ml_sales SET capturing=? WHERE id=? AND paid IS NULL AND revoked IS NULL RETURNING id').bind(now,s.id).first())return json({},409);
+    if(!await db.prepare('UPDATE ml_sales SET capturing=? WHERE id=? AND paid IS NULL AND revoked IS NULL AND (capturing IS NULL OR capturing<?) RETURNING id').bind(now,s.id,now-60000).first())return json({error:'Conferma già in corso. Verifica lo stato tra un minuto.'},409);
     order=await pp(endpoint+'/capture',{},'capture-'+s.id.slice(0,30));
    }
    if(!await settle(db,s,order))return json({error:'Pagamento non confermato. Aggiorna la biblioteca prima di riprovare.'},409);

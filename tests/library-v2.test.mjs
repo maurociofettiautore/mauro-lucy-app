@@ -185,6 +185,19 @@ test('live sales require approved editions, verified captures and separate acces
  assert.equal((await run('read?book=0','member')).text,'edition 1');
  db.sql.exec("UPDATE ml_sales SET expires=1");
  assert.equal((await run('read?book=0','rent')).status,403);
+ // Recover a completed payment without making another capture, including after checkout closes.
+ const lost=await run('check-order','bad',{orderId:[...orders.keys()].at(-1),cents:499});
+ assert.equal(lost.status,409);
+ const pendingId=[...orders.keys()].at(-1);
+ const unit=orders.get(pendingId).purchase_units[0];
+ unit.payments.captures[0].amount=unit.amount;
+ db.sql.prepare('UPDATE ml_sales SET created=1 WHERE paypal=?').run(pendingId);
+ assert.equal((await run('library','bad')).pending.length,1);
+ const before=captures;
+ for(let i=0;i<2;i++)assert.equal((await run('check-order','bad',{orderId:pendingId,cents:499})).completed,true);
+ assert.equal(captures,before);
+ assert.equal((await run('library','bad')).pending.length,0);
+ assert.equal((await run('read?book=0','bad')).text,'edition 1');
  // Isolated fixture: activate all ten editions and exercise every price without real charges.
  wrong=false;
  for(let book=0;book<10;book++){

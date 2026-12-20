@@ -36,7 +36,7 @@ export async function hoplix(env){
  if(!api||!secret)return false;
  await init(db);
  try{
-  const res=await fetch('https://api.hoplix.com/v1/list-orders',{method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify({api,secret}),signal:AbortSignal.timeout(15000)});
+  const res=await fetch('https://api.hoplix.com/v1/list-orders',{method:'POST',redirect:'manual',headers:{'Content-Type':'application/json'},body:JSON.stringify({api,secret}),signal:AbortSignal.timeout(15000)});
   if(!res.ok)throw Error();
   const result=await res.json();
   const rows=Number(result.status)===201&&result.message==='Orders not found'?[]:Number(result.status)===200?result['order-list']:null;

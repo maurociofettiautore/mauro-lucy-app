@@ -1,9 +1,13 @@
-const CACHE_NAME = "mauro-lucy-v20";
+const CACHE_NAME = "mauro-lucy-v25";
 
 const FILES = [
     "./",
     "./index.html",
-    "./style.css",
+    "./style.css?v=54",
+    "./app.js?v=25",
+    "./info.html",
+    "./icons/icon-192.png",
+    "./icons/icon-512.png",
     "./app.js",
     "./manifest.json",
     "./lucy.html",
@@ -60,7 +64,11 @@ const FILES = [
 self.addEventListener("install", event => {
     event.waitUntil(
         caches.open(CACHE_NAME)
-            .then(cache => cache.addAll(FILES))
+            .then(async cache => {
+                await cache.addAll(FILES.slice(0,4));
+                // Optional artwork must never block installation.
+                await Promise.allSettled(FILES.slice(4).map(file=>cache.add(file)));
+            })
             .then(() => self.skipWaiting())
     );
 });
@@ -92,7 +100,7 @@ self.addEventListener("fetch", event => {
     if (!url.href.startsWith(self.registration.scope)) return;
 
     // Cache only explicitly public static assets; never cache private responses.
-    if (request.headers.has("Authorization") || url.search || !FILES.some(file => new URL(file, self.registration.scope).href === url.href)) return;
+    if (request.headers.has("Authorization") || !FILES.some(file => new URL(file, self.registration.scope).href === url.href)) return;
 
     event.respondWith(
         (async () => {

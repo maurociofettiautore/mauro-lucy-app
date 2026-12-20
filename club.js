@@ -120,16 +120,33 @@ function studio(data){
   el(promo,'p',c.code+' · '+(data.books.find(b=>b.book===c.book)?.title||'Edizione ritirata')+' · '+c.used+'/'+c.quota+' · '+date(c.expires));
   if(c.expires>Date.now())action(promo,'Disattiva '+c.code,()=>confirm('Bloccare i nuovi riscatti?')&&({action:'stop',code:c.code}));
  }
- el(orders,'h3','Richieste e messaggi');
+ const waiting=data.inbox.filter(m=>m.state==='In attesa').length;
+ el(orders,'h3','Richieste e messaggi · '+waiting+' in attesa');
+ const filter=select(orders,'Mostra richieste',[['all','Tutte'],['pending','In attesa'],['recesso','Recessi'],['reward-','Premi'],['privacy','Privacy'],['assistenza','Assistenza'],['review-','Recensioni']]);
+ const search=field(orders,'Cerca per nickname o riferimento',100);search.type='search';search.required=false;
+ const tickets=[],count=el(orders,'small');count.setAttribute('role','status');
+ function apply(){
+  const query=search.value.trim().toLowerCase();
+  let total=0;
+  for(const {m,d} of tickets){
+   const ok=filter.value==='all'||(filter.value==='pending'?m.state==='In attesa':m.kind.startsWith(filter.value));
+   d.hidden=!ok||![m.nickname,m.id,m.body].some(x=>x?.toLowerCase().includes(query));
+   if(!d.hidden)total++;
+  }
+  count.textContent=total+' di '+tickets.length;
+ }
+ search.oninput=filter.onchange=apply;
  if(!data.inbox.length)el(orders,'p','Nessuna richiesta ricevuta.');
  for(const m of data.inbox){
   const prize=rewards[m.kind.slice(7)],review=m.kind.startsWith('review-');
   const label=prize||(review?'Recensione · '+(data.books.find(b=>b.book===+m.kind.slice(7))?.title||'Titolo ritirato'):m.kind);
   const d=box(orders,[date(m.created),m.nickname,label,m.state].join(' · '));
+  tickets.push({m,d});el(d,'small','Riferimento '+m.id);
   el(d,'p',m.body);if(m.reply)el(d,'p',m.reply);
   const s=select(d,'Esito',prize?['Approvata','Spedita','Respinta']:review?['Pubblicata','Nascosta']:['Risposta inviata']),reply=field(d,'Risposta privata');
   action(d,'Aggiorna richiesta',()=>confirm('Confermi lo stato '+s.value+'? Nessuna spedizione automatica.')&&({action:'reply',id:m.id,text:reply.value,state:s.value}));
  }
+ apply();
  const channel=select(news,'Bacheca',['Notizie','Prossime uscite','Podcast','Dietro le quinte']),body=field(news,'Testo per gli iscritti · dietro le quinte riservato ai piani attivi');
  action(news,'Pubblica in app',()=>confirm('Pubblicare nella sezione '+channel.value+'?')&&({action:'post',category:channel.value,text:body.value}));
  for(const item of data.posts){const d=box(news,item.category+' · '+date(item.created));el(d,'p',item.body);action(d,'Rimuovi dalla bacheca',()=>confirm('Eliminare questo aggiornamento?')&&({action:'hide',id:item.id}))}

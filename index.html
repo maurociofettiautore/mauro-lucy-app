@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#090909">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Mauro & Lucy | Official App</title>
-<link rel="stylesheet" href="style.css?v=53">
+<link rel="stylesheet" href="style.css?v=54">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="./icons/icon-192.png">
 <meta name="apple-mobile-web-app-title" content="Mauro & Lucy"><script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
@@ -79,7 +79,26 @@ body .featured-release{display:grid;grid-template-columns: minmax(0,240px) minma
 :is(#club,.ml-extra,#ordini,#storico-shop,#notifiche) textarea{width:100%;min-height:110px}
 :is(#club,.ml-extra,#ordini,#storico-shop,#notifiche) summary{padding:15px 0;color:#e3c18a;border-top:1px solid #553237;cursor:pointer}
 [hidden]{display:none!important}
-</style><script type="module" src="./club.js?v=24"></script></head>
+</style><script type="module" src="./club.js?v=25"></script><style>
+#install-guide{margin:12px auto;text-align:left;max-width:540px}
+#install-guide summary{color:#ebc688;cursor:pointer;padding:14px 0}
+#install-guide a{color:#ebc688}
+#main-nav [hidden],#install-now[hidden]{display:none!important}
+#main-nav a,#main-nav button{min-height:44px;display:grid;place-items:center}
+#main-nav a[aria-current]{background:#53141f!important;border-color:#e6bc70!important}
+:focus-visible{outline:3px solid #efd398;outline-offset:3px}
+@media(max-width:850px){
+ body #main-nav.compact{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr));max-height:70dvh;overflow:auto!important}
+ #main-nav.compact a{padding:9px 1px!important;font-size:clamp(11px,3vw,14px)}
+ #main-nav.compact:not(.expanded) a:not([href="#home"],[href="./digital-library.html"],[href="#shop"],[href="#account"]){display:none}
+ #main-nav.compact.expanded{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #main-nav.expanded button{grid-column:1/-1}
+ #more-nav{background:#391018;color:#efd398;border:1px solid #b52a3e;border-radius:9px;font:bold 13px Georgia}
+ #account input,#club textarea,#club input{font-size:16px;max-width:100%}
+ body main{padding:12px}body main section{padding:14px;overflow-wrap:anywhere}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}body *{transition:none!important}}
+</style></head>
 <body>
 
 <header>
@@ -93,6 +112,14 @@ body .featured-release{display:grid;grid-template-columns: minmax(0,240px) minma
 
 <section id="home">
     <h2>Benvenuti nei nostri mondi</h2>
+    <a class="button" href="./digital-library.html#catalogo">Sfoglia il catalogo</a>
+    <details id="install-guide"><summary>Installa Mauro &amp; Lucy sul telefono</summary>
+      <p><strong>iPhone e iPad</strong> · Apri questa pagina in Safari. Tocca Condividi, poi “Aggiungi alla schermata Home” e conferma.</p>
+      <p><strong>Android</strong> · Dal menu di Chrome scegli “Aggiungi a schermata Home” o “Installa app”.</p>
+      <p>Apri l’app dall’icona e vai al <a href="#notifiche">Centro notifiche</a> per scegliere se ricevere aggiornamenti. Per leggere i libri serve una connessione.</p>
+      <button class="button" type="button" id="install-now" hidden>Installa app</button>
+    </details>
+    <p role="status" id="connection" hidden>Sei offline. Riconnettiti per accedere ai libri e agli ordini.</p>
     <p>Ogni storia è una porta.
     Sta a voi decidere se attraversarla.</p>
 
@@ -201,16 +228,17 @@ body .featured-release{display:grid;grid-template-columns: minmax(0,240px) minma
 
 <p><a class="button" href="./info.html">Venditore, acquisti, recesso e privacy</a></p></main>
 
-<nav>
+<nav aria-label="Navigazione principale" id="main-nav">
     <a href="#home">Home</a>
     <a href="#mondi">Mondi</a>
-    <a href="#biblioteca">Libri</a>
+    <a href="./digital-library.html">Libri</a>
     <a href="#shop">Shop</a>
     <a href="#abbonamenti">Abbonamenti</a>
     <a href="#rewards">Rewards</a><a href="#club">Club</a>
     <a href="#notifiche">Notifiche</a>
     <a href="#autori">Autori</a>
     <a href="#account">Account</a>
+    <button id="more-nav" type="button" aria-expanded="false" aria-controls="main-nav" hidden>Altro</button>
 </nav>
 
 <footer>
@@ -244,7 +272,7 @@ s0.parentNode.insertBefore(s1,s0);
 </script>
 <!--End of Tawk.to Script-->
 
-<script src="app.js"></script>
+<script src="app.js?v=25"></script>
 
 <script type="module">
 import {auth} from './firebase-config.js';
