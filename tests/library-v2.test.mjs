@@ -133,6 +133,17 @@ test('live sales require approved editions, verified captures and separate acces
  assert.equal((await run('profile','bad')).nickname,'bad');
  const {orderId}=await run('order','reader',offer),payment={orderId,cents:499};
  assert.ok(orderId);
+ assert.equal((await run('check-order','stranger',payment)).status,404);
+ assert.equal((await run('check-order','reader',payment)).state,'APPROVED');
+ const pendingOrder=orders.get(orderId);
+ pendingOrder.status='PAYER_ACTION_REQUIRED';
+ const href='https://www.paypal.com/checkoutnow?token='+orderId;
+ pendingOrder.links=[{rel:'payer-action',href}];
+ assert.equal((await run('check-order','reader',payment)).approvalUrl,href);
+ pendingOrder.links[0].href=href.replace('www.paypal.com','example.org');
+ assert.equal((await run('check-order','reader',payment)).approvalUrl,null);
+ assert.equal(captures,0);
+ pendingOrder.status='APPROVED';
  assert.equal((await run('read?book=0','reader')).status,403);
  assert.equal((await run('capture','stranger',payment)).status,404);
  for(let i=0;i<2;i++)assert.equal((await run('capture','reader',payment)).completed,true);

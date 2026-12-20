@@ -36,14 +36,18 @@ function start(auth,sdk,config) {
       if(!profile.nickname){location.assign('./index.html#account');return;}
       const data=await call('/commerce/live/order',body);
       if(!sessionValid(seq)||!/^[A-Z0-9]{8,32}$/.test(data.orderId))return;
-      location.assign('https://www.paypal.com/checkoutnow?token='+data.orderId);
+      if(data.approvalUrl)location.assign(data.approvalUrl);
+      else {
+        await refresh();
+        if(sessionValid(seq)){member.scrollIntoView();text($('membership-status'),'Controlla lo stato del tuo ordine prima di continuare.');}
+      }
     }catch(e){if(sessionValid(seq)){text($('membership-status'),e.message);member.scrollIntoView();}}
     finally{checkoutBusy=false;button.disabled=false;}
   }
   function showPending(orders){
     const holder=$('membership-pending'),seq=generation;holder.replaceChildren();
     const params=new URLSearchParams(location.search);
-    if(params.get('cancelled'))holder.textContent='Operazione annullata. Nessun pagamento richiesto.';
+    if(params.get('cancelled')&&orders.length)holder.textContent='Sei rientrato da PayPal senza conferma. Verifica lo stato prima di riprovare.';
     for(const o of orders){
       const b=document.createElement('button');
       b.textContent='Conferma e paga '+euros(o.cents)+' · '+o.label;
@@ -67,7 +71,36 @@ function start(auth,sdk,config) {
           try{await call('/commerce/live/cancel',{orderId:o.paypal});await refresh();}
           catch(e){text($('membership-status'),e.message);}
         };
-        d.append(s,b,cancel);holder.append(d);
+        const check=document.createElement('button'),msg=document.createElement('p'),actions=document.createElement('div');
+        check.textContent='Verifica stato su PayPal';
+        msg.setAttribute('role','status');
+        check.onclick=async()=>{
+          if(seq!==generation||checkoutBusy)return;
+          checkoutBusy=true;check.disabled=true;actions.replaceChildren();msg.textContent='Verifica in corso…';
+          try{
+            const r=await call('/commerce/live/check-order',{orderId:o.paypal,cents:o.cents});
+            if(!sessionValid(seq))return;
+            if(r.completed||r.state==='COMPLETED'){
+              msg.textContent='Operazione già completata su PayPal. Aggiorna la biblioteca. Non pagare di nuovo.';
+              if(r.completed)await refresh();
+            }else if(r.state==='APPROVED'){
+              msg.textContent='Ordine approvato su PayPal. Conferma qui per pagare.';
+              actions.append(b,cancel);
+            }else if(r.approvalUrl){
+              msg.textContent='PayPal attende la tua approvazione per questo ordine.';
+              const resume=document.createElement('button');
+              resume.textContent='Riprendi su PayPal · '+euros(o.cents);
+              resume.onclick=()=>{if(sessionValid(seq)&&!checkoutBusy)location.assign(r.approvalUrl)};
+              actions.append(resume,cancel);
+            }else if(r.state==='VOIDED'){
+              msg.textContent='Ordine annullato da PayPal. Rimuovilo prima di ricominciare.';
+              actions.append(cancel);
+            }else msg.textContent='Stato da verificare. Controlla le attività PayPal prima di procedere.';
+          }catch(e){if(sessionValid(seq))msg.textContent=e.message}
+          finally{checkoutBusy=false;check.disabled=false}
+        };
+        d.open=!!params.get('cancelled');
+        d.append(s,check,msg,actions);actions.append(cancel);holder.append(d);
       }
     }
   }

@@ -21,6 +21,14 @@ const configured=e=>Boolean(e.PAYPAL_LIVE_CLIENT_ID&&e.PAYPAL_LIVE_CLIENT_SECRET
 const enabled=e=>configured(e)&&e.PAYPAL_LIVE_ENABLED==='true';
 const validId=id=>typeof id==='string'&&/^[A-Z0-9]{8,32}$/.test(id);
 const money=cents=>({currency_code:'EUR',value:(cents/100).toFixed(2)});
+function approval(order){
+ const href=order.links?.find(l=>['payer-action','approve'].includes(l.rel)&&(!l.method||l.method==='GET'))?.href;
+ if(!href)return null;
+ try{
+  const u=new URL(href);
+  return u.origin==='https://www.paypal.com'&&!u.username&&!u.password&&u.searchParams.get('token')===order.id?u.href:null;
+ }catch{return null}
+}
 async function api(env){
  const auth=btoa(env.PAYPAL_LIVE_CLIENT_ID+':'+env.PAYPAL_LIVE_CLIENT_SECRET);
  const res=await fetch(root+'/v1/oauth2/token',{method:'POST',headers:{Authorization:'Basic '+auth,'Content-Type':'application/x-www-form-urlencoded'},body:'grant_type=client_credentials',signal:AbortSignal.timeout(10000)});
@@ -112,7 +120,7 @@ export async function live(req,env,json,titles,origin){
   const owned=new Map();
   for(const s of sales)for(const e of JSON.parse(s.editions))if(!owned.has(e.book))owned.set(e.book,{...e,expires_at:s.expires});
   const pass=sales.find(s=>s.sku.startsWith('plan:'));
-  if(['library','read','order','capture','community','studio','resume'].includes(path)){
+  if(['library','read','order','capture','check-order','community','studio','resume'].includes(path)){
    for(const g of await gifts(db,customer,titles))owned.set(g.book,{...g,expires_at:null});
   }
   if(path==='resume'&&!post&&url.searchParams.has('book'))b.book=url.searchParams.get('book');
@@ -160,7 +168,7 @@ export async function live(req,env,json,titles,origin){
    const order=await pp('/v2/checkout/orders',{intent:'CAPTURE',purchase_units:[{reference_id:id,description:label,amount:money(cents)}],payment_source:{paypal:{experience_context:{shipping_preference:'NO_SHIPPING',user_action:'CONTINUE',return_url:back+'?approved=1#membership',cancel_url:back+'?cancelled=1#membership'}}}},id);
    if(!validId(order.id))throw Error('order');
    await db.prepare('INSERT INTO ml_sales(id,customer,sku,label,cents,editions,created,paypal) VALUES(?,?,?,?,?,?,?,?)').bind(id,customer,sku,label,cents,snapshot,now,order.id).run();
-   return json({orderId:order.id},201);
+   return json({orderId:order.id,approvalUrl:approval(order)},201);
    }catch(error){
     await db.prepare('DELETE FROM ml_checkout WHERE sale=? AND NOT EXISTS(SELECT 1 FROM ml_sales WHERE id=?)').bind(id,id).run();
     throw error;
@@ -170,7 +178,7 @@ export async function live(req,env,json,titles,origin){
    await db.prepare('UPDATE ml_sales SET revoked=? WHERE customer=? AND paypal=? AND paid IS NULL AND capturing IS NULL').bind(now,customer,b.orderId).run();
    return json({ok:true});
   }
-  if(path==='capture'&&validId(b.orderId)){
+  if((path==='check-order'||path==='capture')&&validId(b.orderId)){
    const s=await db.prepare('SELECT * FROM ml_sales WHERE paypal=? AND customer=? AND revoked IS NULL').bind(b.orderId,customer).first();
    if(!s)return json({},404);
    if(s.paid)return json({completed:true});
@@ -179,6 +187,12 @@ export async function live(req,env,json,titles,origin){
      (s.sku.startsWith('plan:')?(pass||items.map(e=>e.id).join(',')!==keys):owned.has(items[0].book)))return json({error:'Offerta cambiata o già attiva'},409);
    const pp=await api(env),endpoint='/v2/checkout/orders/'+s.paypal;
    let order=await pp(endpoint);
+   if(path==='check-order'){
+    if(order.id!==s.paypal)return json({error:'Ordine PayPal non riconosciuto'},409);
+    const state=order.status;
+    const url=['PAYER_ACTION_REQUIRED','CREATED','SAVED'].includes(state)&&!s.capturing?approval(order):null;
+    return json({state,approvalUrl:url});
+   }
    if(order.status==='APPROVED'){
     const u=order.purchase_units?.[0];
     if(order.id!==s.paypal||order.intent!=='CAPTURE'||order.purchase_units?.length!==1||u?.reference_id!==s.id||u.amount?.currency_code!=='EUR'||u.amount.value!==money(s.cents).value)return json({},409);
