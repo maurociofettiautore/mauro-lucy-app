@@ -240,6 +240,14 @@ test('club: separate users, rewards, gifts, reviews, private posts, reading prog
  assert.equal((await run('live/studio','alice')).status,403);
  for(const u of ['alice','bob'])await run('live/profile',u,{nickname:u});
  assert.equal((await staff()).status,200);
+ assert.equal((await staff({action:'push-check'})).status,503);
+ assert.equal((await run('live/studio','alice',{action:'push-check'})).status,403);
+ assert.equal((await member({action:'recesso',name:' ',contract:'test'})).status,400);
+ const receipt=await member({action:'recesso',name:'Alice Test',contract:'Libro 1'});
+ assert.equal(receipt.status,200);
+ assert.match(receipt.body,/Alice Test.*Libro 1/);
+ assert.equal((await member()).inbox[0].id,receipt.id);
+ assert.equal((await staff()).inbox[0].created,receipt.created);
  assert.equal((await member({action:'messaggio',text:'Ciao'})).status,200);
  assert.equal((await member(undefined,'bob')).inbox.length,0);
  assert.equal((await staff()).inbox[0].nickname,'alice');

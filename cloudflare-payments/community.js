@@ -53,7 +53,7 @@ export async function community({db,env,b,path,post,json,who,owned,pass,editions
    return json({position:(await q('SELECT position FROM ml_activity WHERE customer=? AND book=? AND edition=?',customer,book,item.id).first())?.position||null});
   }
   return json({orders:await all('SELECT id,label,cents,paid,expires,revoked FROM ml_sales WHERE customer=? AND paid IS NOT NULL AND capture IS NOT NULL ORDER BY paid DESC',customer),icon:(await q('SELECT icon FROM ml_avatar WHERE customer=?',customer).first())?.icon||'📚',activity:await all('SELECT book,fav,position,edition FROM ml_activity WHERE customer=?',customer),
-   inbox:await all('SELECT kind,body,reply,state,created FROM ml_inbox WHERE customer=? ORDER BY created DESC',customer),
+   inbox:await all('SELECT id,kind,body,reply,state,created FROM ml_inbox WHERE customer=? ORDER BY created DESC',customer),
    posts:await all("SELECT category,body,created FROM ml_posts WHERE category!='Dietro le quinte' OR ?=1 ORDER BY created DESC LIMIT 50",pass||isAdmin?1:0),
    reviews:await all("SELECT kind,body FROM ml_inbox WHERE kind LIKE 'review-%' AND state='Pubblicata' ORDER BY created DESC LIMIT 100"),
    points:(await rewards(db,customer,now)).points,verified});
@@ -75,6 +75,16 @@ export async function community({db,env,b,path,post,json,who,owned,pass,editions
    await q('INSERT INTO ml_posts VALUES(?,?,?,?)',crypto.randomUUID(),b.category,body,now).run();return ok();
   }
   if(b.action==='hide'&&id){await q('DELETE FROM ml_posts WHERE id=?',id).run();return ok()}
+  if(b.action==='push-check'){
+   if(!env.ONESIGNAL_REST_API_KEY)return fail('Chiave OneSignal assente.',503);
+   try{
+    const response=await fetch('https://api.onesignal.com/notifications?app_id=6484e331-51bf-44e1-a6b9-bc06f8587e10&limit=1',{
+     headers:{Authorization:'Key '+env.ONESIGNAL_REST_API_KEY},signal:AbortSignal.timeout(10000),redirect:'error'
+    });
+    if(response.ok&&Array.isArray((await response.json()).notifications))return ok();
+    return fail('Verifica OneSignal non riuscita. Controlla chiave e permessi.',502);
+   }catch{return fail('OneSignal non raggiungibile.',502)}
+  }
   if(b.action==='push'&&body&&body.length<=180&&b.confirm===true&&env.ONESIGNAL_REST_API_KEY){
    const result=await fetch('https://api.onesignal.com/notifications',{method:'POST',headers:{Authorization:'Key '+env.ONESIGNAL_REST_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({app_id:'6484e331-51bf-44e1-a6b9-bc06f8587e10',target_channel:'push',included_segments:['Subscribed Users'],contents:{en:body,it:body},headings:{en:'Mauro & Lucy',it:'Mauro & Lucy'}})});
    return result.ok&&(await result.json()).id?ok():fail('Invio non confermato da OneSignal',502);
@@ -111,13 +121,20 @@ export async function community({db,env,b,path,post,json,who,owned,pass,editions
   return (result.meta?.changes??result.changes)?ok():fail('Codice non disponibile o già usato',409);
  }
  let kind='',content=body;
- if(b.action==='reward'&&levels.includes(b.points)&&sizes.includes(b.size)){
+ if(b.action==='recesso'){
+  const name=line(b.name,120),contract=line(b.contract,300);
+  if(!name||!contract)return fail('Indica nome, cognome e contratto.');
+  kind='recesso';
+  content='Io, '+name+', comunico a Mauro Ciofetti il recesso dal contratto per '+contract+'. Ricevuta nel Club dei lettori.';
+ }else if(b.action==='reward'&&levels.includes(b.points)&&sizes.includes(b.size)){
   if((await rewards(db,customer,now)).points<b.points)return fail('Soglia non raggiunta',403);
   kind='reward-'+b.points;content='Taglia '+b.size;
  }else if(b.action==='review'&&owned.has(book)&&body&&Number.isInteger(b.rating)&&b.rating>=1&&b.rating<=5){
   kind='review-'+book;content=b.rating+'/5 · '+body;
  }else if(['assistenza','privacy','messaggio'].includes(b.action)&&body)kind=b.action;
  if(!kind)return fail();
- const result=await q(`INSERT OR IGNORE INTO ml_inbox SELECT ?,?,?,?,NULL,'In attesa',? WHERE (SELECT COUNT(*) FROM ml_inbox WHERE customer=? AND created>?)<10`,crypto.randomUUID(),customer,kind,content,now,customer,now-3600000).run();
+ const ticket=crypto.randomUUID();
+ const result=await q(`INSERT OR IGNORE INTO ml_inbox SELECT ?,?,?,?,NULL,'In attesa',? WHERE (SELECT COUNT(*) FROM ml_inbox WHERE customer=? AND created>?)<10`,ticket,customer,kind,content,now,customer,now-3600000).run();
+ if(kind==='recesso')return (result.meta?.changes??result.changes)?json({id:ticket,created:now,body:content}):fail('Limite orario raggiunto. Invia il recesso via email all’assistenza.',429);
  return (result.meta?.changes??result.changes)?ok():fail('Premio già richiesto o limite orario raggiunto.',409);
 }

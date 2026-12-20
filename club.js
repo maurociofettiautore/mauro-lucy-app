@@ -24,8 +24,10 @@ function action(parent,label,prepare){
   try{
    const body=prepare();if(!body)return;
    msg.textContent='Salvataggio…';
-   await endpoint(api,{user,body});
+   const result=await endpoint(api,{user,body});
    if(user!==auth.currentUser)return;
+   if(body.action==='push-check'){msg.textContent='Collegamento verificato in lettura. Nessuna notifica inviata.';return}
+   if(body.action==='recesso'){b.hidden=true;msg.textContent='Recesso ricevuto. ';receipt(msg,result);return}
    if(body.action==='redeem'){location.assign('./digital-library.html#personale');return}
    msg.textContent=body.action==='push'?'Richiesta accettata da OneSignal.':'Salvato. Premi Aggiorna per vedere lo stato.';
    if(['favorite','hide','stop','icon'].includes(body.action))await load(user);
@@ -34,6 +36,18 @@ function action(parent,label,prepare){
   finally{b.disabled=false}
  };
 }
+function receipt(parent,m){
+ const time=new Date(m.created);
+ el(parent,'span',time.toLocaleString('it-IT')+' · ');
+ const link=el(parent,'a','Scarica ricevuta di recesso');
+ link.href='data:text/plain;charset=utf-8,'+encodeURIComponent(['Mauro Ciofetti · Ricevuta di recesso',m.id,time.toISOString(),m.body,'maurociofettiautore@gmail.com'].join('\n'));
+ link.download='recesso-'+m.id+'.txt';
+}
+function showWithdrawal(){
+ const d=$('recesso');
+ if(d&&location.hash==='#recesso'){d.open=true;d.scrollIntoView()}
+}
+window.addEventListener('hashchange',showWithdrawal);
 function reader(data){
  const panel=$('club'),cards=[...document.querySelectorAll('article[data-title]')];
  if(cards.length){
@@ -75,11 +89,16 @@ function reader(data){
   const size=select(row,'Taglia',['XS','S','M','L','XL','XXL','3XL','Da concordare']);
   action(row,'Richiedi '+name,()=>({action:'reward',points:+points,size:size.value}));
  }
+ const wd=box(panel,'Recedere dal contratto qui');wd.id='recesso';
+ el(wd,'p','Confermo di voler recedere dal contratto indicato. Riceverò qui la ricevuta scaricabile e potrò ritrovarla nei messaggi del Club.');
+ const name=field(wd,'Nome e cognome',120),contract=field(wd,'Numero ordine oppure titolo o piano e data',300);
+ action(wd,'Conferma recesso',()=>({action:'recesso',name:name.value,contract:contract.value}));
+ showWithdrawal();
  const inbox=box(panel,'Scrivi a Mauro e Lucy · '+data.inbox.length+' richieste');
  const type=select(inbox,'Argomento',[['messaggio','Messaggio privato'],['assistenza','Assistenza ordini o premi'],['privacy','Dati personali o cancellazione account']]);
  const text=field(inbox,'Messaggio privato · evita password e dati di pagamento');
  action(inbox,'Invia',()=>({action:type.value,text:text.value}));
- for(const m of data.inbox){el(inbox,'h4',date(m.created)+' · '+m.state);el(inbox,'p',m.body);if(m.reply)el(inbox,'strong',m.reply)}
+ for(const m of data.inbox){el(inbox,'h4',date(m.created)+' · '+m.state);el(inbox,'p',m.body);if(m.kind==='recesso')receipt(inbox,m);if(m.reply)el(inbox,'strong',m.reply)}
  const news=box(panel,'Notizie e dietro le quinte');
  if(!data.posts.length)el(news,'p','Nessun aggiornamento disponibile.');
  for(const item of data.posts){el(news,'h4',item.category+' · '+date(item.created));el(news,'p',item.body)}
@@ -115,6 +134,7 @@ function studio(data){
  action(news,'Pubblica in app',()=>confirm('Pubblicare nella sezione '+channel.value+'?')&&({action:'post',category:channel.value,text:body.value}));
  for(const item of data.posts){const d=box(news,item.category+' · '+date(item.created));el(d,'p',item.body);action(d,'Rimuovi dalla bacheca',()=>confirm('Eliminare questo aggiornamento?')&&({action:'hide',id:item.id}))}
  el(news,'h3','Notifica push');
+ action(news,'Verifica collegamento OneSignal',()=>({action:'push-check'}));
  if(data.push){
   const push=field(news,'Messaggio per tutti i dispositivi iscritti',180);
   action(news,'Invia notifica',()=>confirm('Inviare ora a tutti gli iscritti?\n'+push.value)&&({action:'push',text:push.value,confirm:true}));
@@ -156,7 +176,9 @@ function reset(){
 }
 async function load(user){
  const seq=++generation;account=user;reset();
- if(!user){el(root,'p','Accedi per continuare.');return}
+ if(!user){el(root,'p','Accedi per continuare.');
+  if(!admin){const link=el(root,'a','Recesso senza accesso e assistenza');link.href='./info.html#recesso';link.id='recesso';showWithdrawal()}
+  return}
  for(const target of admin?[root,$('storico-shop'),$('notifiche')]:[root]){
   const reload=el(target,'button','Aggiorna');reload.onclick=()=>load(auth.currentUser);
  }
