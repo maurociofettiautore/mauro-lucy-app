@@ -185,6 +185,33 @@ test('live sales require approved editions, verified captures and separate acces
  assert.equal((await run('read?book=0','member')).text,'edition 1');
  db.sql.exec("UPDATE ml_sales SET expires=1");
  assert.equal((await run('read?book=0','rent')).status,403);
+ // Isolated fixture: activate all ten editions and exercise every price without real charges.
+ wrong=false;
+ for(let book=0;book<10;book++){
+  await invoke('v2/admin/text','owner',{bookId:book,kind:'full',text:'Book '+book,confirm:true});
+  const catalog=await invoke('v2/admin/catalog','owner');
+  const version=catalog.books[book].assets.find(a=>a.kind==='full').updated_at;
+  assert.equal((await run('admin','owner',{...approve,book,version})).ok,true);
+ }
+ const status=await run('status');
+ assert.equal(status.books.length,10);
+ let count=0;
+ async function simulate(body,n){
+  const uid='client'+(++count);
+  assert.equal((await run('profile',uid,{nickname:uid})).nickname,uid);
+  const {orderId}=await run('order',uid,body);
+  assert.ok(orderId);
+  assert.equal((await run('capture',uid,{orderId,cents:body.cents})).completed,true);
+  const library=await run('library',uid);
+  assert.equal(library.books.length,n);
+  for(const item of library.books)assert.equal((await run('read?book='+item.book_id,uid)).text,'Book '+item.book_id);
+ }
+ for(const book of status.books){
+  await simulate({book,kind:'buy',cents:status.purchasePrices[book]},1);
+  for(const [days,cents] of Object.entries(status.rentalPrices))await simulate({book,kind:'rent',days:Number(days),cents},1);
+ }
+ for(const [plan,{cents}] of Object.entries(status.plans))await simulate({kind:'plan',plan,cents},10);
+ assert.equal(count,55);
 });
 
 import {loyalty} from '../cloudflare-payments/rewards.js';

@@ -15,6 +15,12 @@ function start(auth,sdk,config) {
   const panel=$('personale'), member=$('membership'), cards=[...document.querySelectorAll('article[data-title]')];
   let user=null,role='',membership=null,owned=[],ready=config.ready,publicBooks=[],generation=0;
   let checkoutBusy=false;
+  function endCheckout(){
+    checkoutBusy=false;
+    if(live)for(const button of $('membership-plans').querySelectorAll('button')){
+      button.disabled=role==='admin'||Boolean(membership);
+    }
+  }
   const sales=config.sales,live=sales?.paymentsEnabled===true;
   const euros=c=>(c/100).toLocaleString('it-IT',{style:'currency',currency:'EUR'});
   if(!live){
@@ -42,7 +48,7 @@ function start(auth,sdk,config) {
         if(sessionValid(seq)){member.scrollIntoView();text($('membership-status'),'Controlla lo stato del tuo ordine prima di continuare.');}
       }
     }catch(e){if(sessionValid(seq)){text($('membership-status'),e.message);member.scrollIntoView();}}
-    finally{checkoutBusy=false;button.disabled=false;}
+    finally{endCheckout();button.disabled=false;}
   }
   function showPending(orders){
     const holder=$('membership-pending'),seq=generation;holder.replaceChildren();
@@ -61,7 +67,7 @@ function start(auth,sdk,config) {
           await refresh();
           if(sessionValid(seq)){text($('account-status'),'Pagamento confermato · '+o.label);panel.scrollIntoView();}
         }catch(e){if(sessionValid(seq)){text($('membership-status'),e.message);b.disabled=false;}}
-        finally{checkoutBusy=false;}
+        finally{endCheckout();}
       };
       if(params.get('approved')==='1'&&params.get('token')===o.paypal)holder.prepend(b);
       else {
@@ -97,7 +103,7 @@ function start(auth,sdk,config) {
               actions.append(cancel);
             }else msg.textContent='Stato da verificare. Controlla le attività PayPal prima di procedere.';
           }catch(e){if(sessionValid(seq))msg.textContent=e.message}
-          finally{checkoutBusy=false;check.disabled=false}
+          finally{endCheckout();check.disabled=false}
         };
         d.open=!!params.get('cancelled');
         d.append(s,check,msg,actions);actions.append(cancel);holder.append(d);
@@ -134,7 +140,7 @@ function start(auth,sdk,config) {
       const holder=$('membership-pending');holder.replaceChildren(approvalLink(data.approvalUrl));
       const confirm=document.createElement('button');confirm.textContent='Conferma dopo l’approvazione';confirm.onclick=()=>capturePlan(data.orderId,confirm);holder.append(confirm);
     }catch(e){if(sessionValid(seq))text($('membership-status'),e.message);}
-    finally{checkoutBusy=false;if(sessionValid(seq))b.disabled=Boolean(membership);}
+    finally{endCheckout();if(sessionValid(seq))b.disabled=Boolean(membership);}
   }
   async function capturePlan(orderId,button){
     const seq=generation;button.disabled=true;
