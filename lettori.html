@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<base target="_blank"><title>Abbonamenti e Rewards | Mauro &amp; Lucy</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0e0c0d;color:#fff4df;font:16px/1.5 system-ui,sans-serif}
+main{max-width:980px;margin:auto;padding:clamp(18px,4vw,48px);background:radial-gradient(ellipse at 90% 0,#48121b,transparent 58%)}
+h1,h2{font:normal clamp(32px,6vw,56px)/1.08 Georgia,serif;margin:14px 0}h2{font-size:30px;margin-top:30px}
+small,strong,a{color:#f6cb8f}small{letter-spacing:.18em;text-transform:uppercase;font-size:12px}
+p{max-width:66ch;color:#e5d9cd}a{display:inline-block;padding:10px 0;text-underline-offset:4px}
+.cta{background:#f2ca91;color:#211315;padding:12px 18px;font-weight:650;text-decoration:none;border-radius:6px;margin:6px 12px 6px 0}
+a:focus-visible{outline:3px solid white;outline-offset:3px}
+ul,ol{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:10px}
+li{padding:14px;border:1px solid #684942;border-radius:6px;background:#161213}
+strong{display:block;font:24px Georgia,serif;margin-top:6px}
+footer{margin-top:24px;border-top:1px solid #684942}footer a{margin-right:18px}
+#music li{display:flex;align-items:center;gap:14px}#music ol{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+img{width:72px;aspect-ratio:2/3;object-fit:cover}#music li a{padding:3px 0;font-size:14px}
+</style></head>
+<body><main><small>Mauro &amp; Lucy · Club dei lettori</small>
+<section id="plans"><h1>Abbonamenti e Rewards</h1>
+<p>Leggi i libri inclusi nel piano scelto. Paghi una sola volta, senza rinnovo automatico. Prima di acquistare puoi verificare i titoli inclusi in biblioteca.</p>
+<ul id="prices" aria-label="Piani della biblioteca"></ul>
+<a class="cta" href="./digital-library.html#membership">Confronta i piani</a>
+<a href="./index.html#install-guide">Installa l’app sul telefono</a>
+<h2>Un mese di lettura, 1.000 punti</h2>
+<p>I primi punti arrivano alla conferma del pagamento, poi ogni mese coperto dal piano. Acquisti singoli e noleggi sono esclusi. Puoi richiedere un premio al raggiungimento della soglia. Ogni richiesta viene verificata prima della spedizione.</p>
+<ul><li>T-shirt<strong>10.000</strong></li><li>Felpa<strong>30.000</strong></li><li>Maglia a maniche lunghe<strong>40.000</strong></li><li>Tuta<strong>50.000</strong></li></ul>
+<a class="cta" href="./index.html#rewards">Controlla i tuoi punti</a><a href="./index.html#club">Richiedi un premio</a></section>
+<section hidden id="music"><h1>Protocollo Lucy</h1>
+<p>Due voci raccontano in rima le storie di Mauro &amp; Lucy. Il progetto musicale si apre con <em>Nati dal buio</em> e <em>La nascita del Protocollo</em>. I brani sono in preparazione.</p>
+<h2>Dentro le canzoni</h2><p>In attesa dell’uscita, leggi i prologhi che hanno ispirato i brani.</p>
+<ol id="tracks"></ol>
+<a class="cta" href="./index.html#notifiche">Configura le notifiche dell’app</a></section>
+<footer><a href="./catalogo.html">Catalogo</a><a href="./catalogo.html?vista=uscite">Prossime uscite</a><a href="./info.html">Assistenza e privacy</a></footer>
+</main><script type="module">
+const music=new URLSearchParams(location.search).get('sezione')==='musica';
+document.getElementById('plans').hidden=music;
+document.getElementById('music').hidden=!music;
+if(music){
+ document.title='Musica · Protocollo Lucy | Mauro & Lucy';
+ document.querySelector('small').textContent='Mauro & Lucy · Musica';
+}
+const list=document.querySelector(music?'#tracks':'#prices');
+try{
+ const response=await fetch(music?'./digital-library.html':'./index.html',{cache:'no-store'});
+ if(!response.ok)throw Error();
+ const template=document.createElement('template');template.innerHTML=await response.text();
+ const items=template.content.querySelectorAll(music?'article[data-title]':'#abbonamenti [id^="plan-title-"]');
+ for(const item of items){
+  const li=document.createElement('li');
+  if(music){
+   const id=item.querySelector('.rent-action')?.dataset.book;
+   const title=['L’ombra','The Keys','Reginetta','Monique','Jikininki'][id];
+   const cover='./covers/'+['lucy-1/01-ombra-che-nessuno-vede','lucy-1/02-the-keys-of-fifth-street','revolution/reginetta','revolution/monique','abyss/jikininki'][id]+'.webp';
+   if(!title||!item.id)continue;
+   if(cover?.startsWith('./covers/')){const img=new Image();img.alt='';img.src=cover;li.append(img)}
+   const box=document.createElement('div'),link=document.createElement('a');
+   link.href='./digital-library.html#'+item.id;link.textContent='Leggi il prologo →';link.setAttribute('aria-label','Leggi il prologo di '+item.querySelector('h3').textContent);
+   box.append(title,document.createElement('br'),link);li.append(box);
+  }else{
+   const price=document.createElement('strong');price.textContent=item.nextElementSibling.textContent;li.append(item.textContent,price);
+  }
+  list.append(li);
+ }
+ if(!list.children.length)throw Error();
+}catch{list.replaceChildren();const a=document.createElement('a');a.href='./digital-library.html';a.textContent='Apri la biblioteca digitale';list.append(a)}
+</script></body></html>
