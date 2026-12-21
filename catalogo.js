@@ -1,8 +1,15 @@
 const $=id=>document.getElementById(id);
-const norm=s=>s.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g,'');
+const norm=s=>s.toLowerCase().normalize('NFD').replace(/\bzero\b/g,'0').replace(/[^a-z0-9]/g,'');
 const worlds=[...$('worlds').querySelectorAll('a')];
 const groups=worlds.map(a=>a.textContent);
-const next=location.hash==='#prossime-uscite';
+const next=location.hash==='#prossime-uscite'||new URLSearchParams(location.search).get('vista')==='uscite';
+if(next){
+ document.title='Prossime uscite | Mauro & Lucy';
+ document.querySelector('.hero').hidden=true;
+ document.querySelector('.hero').style.display='none';
+ document.querySelector('main h2').textContent='Progetti e prossime uscite';
+ $('type').hidden=true;
+}
 if(next)$('type').value='next';
 const sources=[...worlds.map(a=>a.href),'./digital-library.html'];
 const missing=[];
@@ -40,6 +47,11 @@ for(const card of library?.querySelectorAll('article[data-title]')||[]){
  book.order=Number(id);book.href='./digital-library.html#'+(card.id||'catalogo');
 }
 books.sort((a,b)=>(a.order??Infinity)-(b.order??Infinity));
+if(next){
+ const featured=['L’esperimento del paziente 0','L’ultimo passeggero','Sienna Cole – La diva scolastica'].map(norm);
+ const priority=b=>{const i=featured.indexOf(norm(b.title));return i===-1?featured.length:i};
+ books.sort((a,b)=>priority(a)-priority(b));
+}
 groups.forEach((g,i)=>{if(books.some(b=>b.group===i))$('group').add(new Option(g,String(i)))});
 const selected=worlds.findIndex(a=>a.href.endsWith('/'+new URLSearchParams(location.search).get('collana')+'.html'));
 if(selected>=0&&books.some(b=>b.group===selected))$('group').value=String(selected);
@@ -59,11 +71,11 @@ let filtered=[],shown=0;
 function more(){
  const batch=filtered.slice(shown,shown+18);
  batch.forEach(draw);shown+=batch.length;$('more').hidden=shown>=filtered.length;
- $('count').textContent=filtered.length?shown+' di '+filtered.length+' titoli':'Nessun titolo trovato. Prova a cambiare i filtri.';
+ $('count').textContent=filtered.length?filtered.length===1?'1 titolo':shown+' di '+filtered.length+' titoli':next&&!library?'Disponibilità da verificare. Riprova tra poco.':'Nessun titolo trovato. Prova a cambiare i filtri.';
 }
 function search(){
  const term=norm($('q').value),group=$('group').value,type=$('type').value;
- filtered=books.filter(b=>(!group||String(b.group)===group)&&(!type||(type==='read')===(b.order!==undefined))&&norm([b.title,b.subtitle,groups[b.group]].join(' ')).includes(term));
+ filtered=next&&!library?[]:books.filter(b=>(!group||String(b.group)===group)&&(!type||(type==='read')===(b.order!==undefined))&&norm([b.title,b.subtitle,groups[b.group]].join(' ')).includes(term));
  shown=0;$('list').replaceChildren();more();
 }
 $('q').oninput=$('group').onchange=$('type').onchange=search;$('more').onclick=more;search();
