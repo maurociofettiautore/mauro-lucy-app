@@ -329,5 +329,13 @@ $('reader-settings').onsubmit=e=>{e.preventDefault();if(auth.currentUser)run(()=
 $('reader-reset').onclick=()=>run(async()=>{if(!auth.currentUser?.email)return;await sendPasswordResetEmail(auth,auth.currentUser.email);status.textContent='Email per reimpostare la password inviata.';});
 $('account-logout').onclick=()=>run(()=>signOut(auth));
 </script>
-</body>
+<script>
+function showInstallGuide(){
+ if(location.hash!=='#install-guide')return;
+ const guide=document.getElementById('install-guide');
+ if(!guide.hidden){guide.open=true;guide.scrollIntoView({block:'center'})}
+}
+window.addEventListener('hashchange',showInstallGuide);
+showInstallGuide();
+</script></body>
 </html>
