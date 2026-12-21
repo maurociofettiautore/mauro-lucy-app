@@ -1,0 +1,67 @@
+const $=id=>document.getElementById(id);
+const norm=s=>s.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g,'');
+const worlds=[...$('worlds').querySelectorAll('a')];
+const groups=worlds.map(a=>a.textContent);
+const next=location.hash==='#prossime-uscite';
+if(next)$('type').value='next';
+const sources=[...worlds.map(a=>a.href),'./digital-library.html'];
+const missing=[];
+const docs=await Promise.all(sources.map(async(url,i)=>{
+ try{
+  const res=await fetch(url,{cache:'no-store'});
+  if(!res.ok)throw Error();
+  const template=document.createElement('template');
+  template.innerHTML=await res.text();
+  const doc=template.content;
+  if(!doc.querySelector('article'))throw Error();
+  return doc;
+ }catch{missing.push(groups[i]||'Biblioteca');return null}
+}));
+const library=docs.pop();
+const books=[];
+for(const [i,doc] of docs.entries()){
+ if(!doc)continue;
+ for(const card of doc.querySelectorAll('article')){
+  const title=card.querySelector('h3')?.textContent.trim();
+  const src=card.querySelector('[src]')?.getAttribute('src');
+  const cover=src?.startsWith('./covers/')?src:null;
+  if(!title||(!cover&&i!==1))continue;
+  const subtitle=cover?card.querySelector('[alt]')?.getAttribute('alt')?.replace(/^copertina(?: di|:)?\s*/i,''):'';
+  books.push({title,subtitle,cover,group:i,href:worlds[i].href+(card.id?'#'+card.id:'')});
+ }
+}
+for(const card of library?.querySelectorAll('article[data-title]')||[]){
+ const title=card.querySelector('h3')?.textContent.trim();
+ const id=card.querySelector('.rent-action')?.dataset.book;
+ if(!title||!/^\d+$/.test(id))continue;
+ const group=groups.findIndex(g=>norm(card.dataset.group).includes(norm(g)));
+ let book=books.find(b=>norm(b.title)===norm(title)||(norm(b.title)==='jikininki'&&norm(title).startsWith('jikininki')));
+ if(!book){book={title,group};books.push(book)}
+ book.order=Number(id);book.href='./digital-library.html#'+(card.id||'catalogo');
+}
+books.sort((a,b)=>(a.order??Infinity)-(b.order??Infinity));
+groups.forEach((g,i)=>{if(books.some(b=>b.group===i))$('group').add(new Option(g,String(i)))});
+if(missing.length)$('notice').textContent='Dati temporaneamente non disponibili per '+missing.join(', ')+'. Usa i link alle collane in fondo alla pagina.';
+if(!library){$('type').value='';$('type').disabled=true}
+function el(p,tag,label=''){const e=document.createElement(tag);e.textContent=label;p.append(e);return e}
+function draw(b){
+ const card=el($('list'),'article'),link=el(card,'a');
+ link.href=b.cover||b.href;link.className='cover';link.rel='noopener';link.setAttribute('aria-label',(b.cover?'Ingrandisci la copertina di ':'Apri ')+b.title);
+ function fallback(){link.replaceChildren();el(link,'b',b.title);link.href=b.href;link.setAttribute('aria-label','Apri '+b.title)}
+ if(b.cover){const img=el(link,'img');img.alt=b.subtitle||b.title;img.loading='lazy';img.onerror=fallback;img.src=b.cover}else fallback();
+ el(card,'small',groups[b.group]||'Biblioteca');
+ el(card,'h3',b.title);
+ const action=el(card,'a',b.order!==undefined?'Apri in biblioteca →':'Esplora la collana →');action.href=b.href;action.rel='noopener';
+}
+let filtered=[],shown=0;
+function more(){
+ const batch=filtered.slice(shown,shown+18);
+ batch.forEach(draw);shown+=batch.length;$('more').hidden=shown>=filtered.length;
+ $('count').textContent=filtered.length?shown+' di '+filtered.length+' titoli':'Nessun titolo trovato. Prova a cambiare i filtri.';
+}
+function search(){
+ const term=norm($('q').value),group=$('group').value,type=$('type').value;
+ filtered=books.filter(b=>(!group||String(b.group)===group)&&(!type||(type==='read')===(b.order!==undefined))&&norm([b.title,b.subtitle,groups[b.group]].join(' ')).includes(term));
+ shown=0;$('list').replaceChildren();more();
+}
+$('q').oninput=$('group').onchange=$('type').onchange=search;$('more').onclick=more;search();
