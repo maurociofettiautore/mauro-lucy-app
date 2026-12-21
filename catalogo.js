@@ -41,6 +41,8 @@ for(const card of library?.querySelectorAll('article[data-title]')||[]){
 }
 books.sort((a,b)=>(a.order??Infinity)-(b.order??Infinity));
 groups.forEach((g,i)=>{if(books.some(b=>b.group===i))$('group').add(new Option(g,String(i)))});
+const selected=worlds.findIndex(a=>a.href.endsWith('/'+new URLSearchParams(location.search).get('collana')+'.html'));
+if(selected>=0&&books.some(b=>b.group===selected))$('group').value=String(selected);
 if(missing.length)$('notice').textContent='Dati temporaneamente non disponibili per '+missing.join(', ')+'. Usa i link alle collane in fondo alla pagina.';
 if(!library){$('type').value='';$('type').disabled=true}
 function el(p,tag,label=''){const e=document.createElement(tag);e.textContent=label;p.append(e);return e}
