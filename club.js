@@ -26,6 +26,7 @@ function action(parent,label,prepare){
    msg.textContent='Salvataggio…';
    const result=await endpoint(api,{user,body});
    if(user!==auth.currentUser)return;
+   if(body.action==='sync-hop'){await load(user);return}
    if(body.action==='push-check'){msg.textContent='Collegamento verificato in lettura. Nessuna notifica inviata.';return}
    if(body.action==='recesso'){b.hidden=true;msg.textContent='Recesso ricevuto. ';receipt(msg,result);return}
    if(body.action==='redeem'){location.assign('./digital-library.html#personale');return}
@@ -71,6 +72,7 @@ function reader(data){
   const area=el($('notifiche'),'div');area.className='ml-extra';
   const test=el(area,'button','Prova solo su questo dispositivo');test.type='button';test.className='button';
   const result=el(area,'p');result.setAttribute('role','status');
+  el(area,'a','Verifica accesso e lettura').href='./digital-library.html#prova-lettura';
   const owner=account;
   test.onclick=async()=>{
    const subscription=window.mlPushDevice?.();
@@ -189,7 +191,12 @@ function studio(data){
   el(shop,'p','Evento ORDER_PLACED · https://mauro-lucy-payments.mauro-ciofetti-1993.workers.dev/hooks/fourthwall');
   el(shop,'p',ext.hop?'Hoplix · controllo ogni ora':'Hoplix · configura HOPLIX_API_KEY e HOPLIX_SECRET_KEY nei segreti del Worker');
   if(ext.hop)action(shop,'Aggiorna Hoplix',()=>({action:'sync-hop'}));
-  for(const s of ext.status)el(shop,'p',s.store+' · '+s.state+' · '+date(s.stamp));
+  for(const s of ext.status)el(shop,'p',s.store+' · '+s.state+' · '+new Date(s.stamp).toLocaleString('it-IT',{timeZone:'Europe/Rome'})+' (Roma)');
+  if(!ext.orders.length)el(shop,'p','Nessun ordine reale importato. I test e le notifiche di spedizione non creano ordini.');
+  else for(const store of ['Fourthwall','Hoplix']){
+    const list=ext.orders.filter(row=>row.store===store);
+    el(shop,'p',store+' · Ordini automatici in elenco: '+list.length);
+  }
   el(shop,'p','Ultimi 100 ordini ricevuti o aggiornati. Gli importi Fourthwall sono lordi nella valuta originale. Hoplix mostra lo stato. Queste righe non si sommano agli incassi.');
   for(const r of ext.orders)el(shop,'p',[date(r.seen),r.store,r.ref,r.state,r.total].filter(Boolean).join(' · '));
  }else el(shop,'p','Sincronizzazione non disponibile');
@@ -207,7 +214,7 @@ function studio(data){
  });
  for(const name of ['Fourthwall','Hoplix']){
   const list=data.shop.filter(r=>r.store===name);
-  el(shop,'h3',name+' · '+list.length+' ordini · '+(list.reduce((a,b)=>a+b.cents,0)/100).toFixed(2)+' €');
+  el(shop,'h3',name+' · Manuali: '+list.length+' ordini · '+(list.reduce((a,b)=>a+b.cents,0)/100).toFixed(2)+' €');
   for(const r of list)el(shop,'p',r.day+' · '+r.ref+' · '+(r.cents/100).toFixed(2)+' €');
  }
 }

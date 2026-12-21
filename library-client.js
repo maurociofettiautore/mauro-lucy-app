@@ -228,12 +228,15 @@ function start(auth,sdk,config) {
   $('library-google').onclick=()=>sdk.signInWithPopup(auth,new sdk.GoogleAuthProvider()).catch(()=>text($('account-status'),'Accesso Google non riuscito. Riprova dalla Home.'));
   $('account-logout').onclick=()=>sdk.signOut(auth);
   $('library-refresh').onclick=()=>refresh().catch(e=>text($('account-status'),e.message));
+  const deviceCheck=location.hash==='#prova-lettura'
+    ?import('./device-check.mjs').then(m=>m.mountCheck({auth,endpoint,doc:document})).catch(()=>null):null;
   sdk.onAuthStateChanged(auth,account=>{
     generation++;window.closeLibraryText?.();user=account;role='';membership=null;owned=[];$('membership-pending').replaceChildren();
     $('library-login').hidden=Boolean(user);$('account-logout').hidden=!user;$('library-refresh').hidden=!user;
     text($('account-status'),user?'Verifica account in corso…':'Accedi con lo stesso account della Home.');
     $('nickname-banner').hidden=true;
     const current=generation;
+    deviceCheck?.then(check=>{if(sessionValid(current)&&check)check(account)});
     if(user)call('/commerce/live/profile').then(p=>{if(sessionValid(current))$('nickname-banner').hidden=!!p.nickname;}).catch(()=>{});
     renderBooks();renderPlans();
     refresh().catch(e=>text($('account-status'),e.message));
