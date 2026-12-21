@@ -1,3 +1,4 @@
+import {extractPrologue} from './prologue.mjs';
 import {setupReaders} from './readers-admin.js?v=20';
 import {endpoint,v2Supported} from './commerce-client.js';
 const config=await v2Supported();
@@ -37,6 +38,44 @@ function start(auth,sdk){
       const option=document.createElement('option');option.value=b.id;option.textContent=b.title;select.append(option);
       const p=document.createElement('p');p.textContent=b.title+' — '+(b.assets.length?b.assets.map(a=>({full:'integrale privato',prologue:'prologo pubblico',demo:'demo'}[a.kind])).join(', '):'nessun testo caricato');inventory.append(p);
       const full=b.assets.find(a=>a.kind==='full');
+      if(full&&!b.assets.some(a=>a.kind==='prologue')){
+        const prepare=document.createElement('button'),box=document.createElement('div');
+        const valid=()=>admin&&seq===generation&&user===auth.currentUser&&box.isConnected;
+        prepare.type='button';prepare.textContent='Prepara prologo · '+b.title;
+        inventory.append(prepare,box);
+        prepare.onclick=async()=>{
+          if(!valid())return;
+          prepare.disabled=true;box.textContent='Preparazione in corso…';
+          try{
+            const source=await call('read?book='+b.id);
+            if(!valid())return;
+            if(source.kind!=='full'||source.title!==b.title)throw Error('Integrale non disponibile.');
+            const text=extractPrologue(source.text);
+            const view=document.createElement('textarea'),label=document.createElement('label');
+            const check=document.createElement('input'),publish=document.createElement('button');
+            view.readOnly=true;view.rows=12;view.style.width='100%';view.value=text;
+            view.setAttribute('aria-label','Anteprima prologo · '+b.title);
+            check.type='checkbox';label.append(check,' Ho verificato il testo e confermo i diritti per pubblicare il prologo gratuito.');
+            publish.type='button';publish.textContent='Pubblica il prologo gratuito di '+b.title;
+            publish.disabled=true;check.onchange=()=>{publish.disabled=!check.checked;};
+            box.replaceChildren('Anteprima privata · '+text.length+' caratteri',view,label,publish);
+            publish.onclick=async()=>{
+              if(!valid()||!check.checked||publish.disabled)return;
+              check.disabled=publish.disabled=true;
+              try{
+                const current=(await call('admin/catalog')).books.find(item=>item.id===b.id);
+                if(!valid())return;
+                if(!current||current.assets.some(a=>a.kind==='prologue')||current.assets.find(a=>a.kind==='full')?.updated_at!==full.updated_at)
+                  throw Error('Catalogo modificato. Ricarica la pagina.');
+                await call('admin/text',{bookId:b.id,kind:'prologue',text,confirm:true});
+                if(!valid())return;
+                box.textContent='Prologo pubblicato.';
+                await load();
+              }catch(e){if(valid()){box.textContent=e.message;prepare.disabled=false;}}
+            };
+          }catch(e){if(valid()){box.textContent=e.message;prepare.disabled=false;}}
+        };
+      }
       if(!full||!live?.ready)continue;
       const active=live.books.includes(b.id),toggle=document.createElement('button');
       toggle.textContent=active?'Ritira dalle nuove vendite':'Abilita per vendite, noleggi e piani';
