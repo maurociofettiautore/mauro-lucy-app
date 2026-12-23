@@ -48,7 +48,7 @@ for(const card of library?.querySelectorAll('article[data-title]')||[]){
 }
 books.sort((a,b)=>(a.order??Infinity)-(b.order??Infinity));
 if(next){
- const featured=['L’esperimento del paziente 0','L’ultimo passeggero','Sienna Cole – La diva scolastica'].map(norm);
+ const featured=['MATER MALI – L’origine del male','L’ultimo passeggero','Sienna Cole – La diva scolastica'].map(norm);
  const priority=b=>{const i=featured.indexOf(norm(b.title));return i===-1?featured.length:i};
  books.sort((a,b)=>priority(a)-priority(b));
 }
