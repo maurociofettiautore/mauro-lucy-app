@@ -1,4 +1,4 @@
-const CACHE_NAME = "mauro-lucy-v26";
+const CACHE_NAME = "mauro-lucy-v27";
 
 const FILES = [
     "./",
@@ -50,6 +50,10 @@ const FILES = [
     "./covers/abyss/wendigo.webp",
     "./covers/abyss/carnivora.webp",
     "./covers/abyss/exorcism.webp",
+    "./covers/abyss/maneki.webp",
+    "./covers/abyss/anatomia-di-un-ossessione.webp",
+    "./covers/abyss/dia-de-los-muertos.webp",
+    "./covers/abyss/l-ultimo-appello.webp",
     "./fascicolo.html",
     "./covers/fascicolo/al-capone.webp",
     "./covers/fascicolo/lizzie-borden.webp",
