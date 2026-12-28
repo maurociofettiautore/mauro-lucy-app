@@ -1,4 +1,4 @@
-const CACHE_NAME = "mauro-lucy-v27";
+const CACHE_NAME = "mauro-lucy-v28";
 
 const FILES = [
     "./",
@@ -11,6 +11,16 @@ const FILES = [
     "./app.js",
     "./manifest.json",
     "./lucy.html",
+    "./covers/lucy-10/01-il-lunapark-di-crystal-lake.webp",
+    "./covers/lucy-10/02-il-sorriso-dell-ultima-studentessa.webp",
+    "./covers/lucy-10/03-la-ballerina-sulla-spiaggia.webp",
+    "./covers/lucy-10/04-lui-e-mio.webp",
+    "./covers/lucy-10/05-adesso-prova-a-scappare.webp",
+    "./covers/lucy-10/06-se-mi-fai-arrabbiare-ti-graffio.webp",
+    "./covers/lucy-10/07-urla-tanto-non-ti-sente-nessuno.webp",
+    "./covers/lucy-10/08-perche-lo-fai.webp",
+    "./covers/lucy-10/09-chernobyl.webp",
+    "./covers/lucy-10/10-nel-braccio-della-morte.webp",
     "./revolution.html",
     "./covers/revolution/l-amicizia-oltre-i-confini.webp",
     "./covers/revolution/voglio-fare-un-gioco-con-te.webp",
