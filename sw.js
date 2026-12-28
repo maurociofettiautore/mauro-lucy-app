@@ -1,4 +1,4 @@
-const CACHE_NAME = "mauro-lucy-v28";
+const CACHE_NAME = "mauro-lucy-v29";
 
 const FILES = [
     "./",
@@ -11,6 +11,9 @@ const FILES = [
     "./app.js",
     "./manifest.json",
     "./lucy.html",
+    "./covers/lucy-8/08-anima-oscura.webp",
+    "./covers/lucy-8/09-ti-rendero-il-mio-giocattolino.webp",
+    "./covers/lucy-8/10-l-ultimo-capodanno.webp",
     "./covers/lucy-10/01-il-lunapark-di-crystal-lake.webp",
     "./covers/lucy-10/02-il-sorriso-dell-ultima-studentessa.webp",
     "./covers/lucy-10/03-la-ballerina-sulla-spiaggia.webp",
