@@ -1,4 +1,4 @@
-const CACHE_NAME = "mauro-lucy-v29";
+const CACHE_NAME = "mauro-lucy-v30";
 
 const FILES = [
     "./",
@@ -52,6 +52,12 @@ const FILES = [
     "./covers/revolution/legame-di-sangue.webp",
     "./covers/revolution/la-dottoressa-della-resurrezione.webp",
     "./abyss.html",
+    "./covers/abyss/shiro-oni.webp",
+    "./covers/abyss/kitsunebi.webp",
+    "./covers/abyss/kamen.webp",
+    "./covers/abyss/kijo.webp",
+    "./covers/abyss/aka-oni.webp",
+    "./covers/abyss/shuten-doji.webp",
     "./covers/abyss/paziente-zero.webp",
     "./covers/abyss/mater-mali.webp",
     "./covers/abyss/fabbrica-del-dolore.webp",
