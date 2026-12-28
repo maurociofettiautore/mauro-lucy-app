@@ -1,4 +1,4 @@
-const CACHE_NAME = "mauro-lucy-v30";
+const CACHE_NAME = "mauro-lucy-v31";
 
 const FILES = [
     "./",
@@ -25,6 +25,7 @@ const FILES = [
     "./covers/lucy-10/09-chernobyl.webp",
     "./covers/lucy-10/10-nel-braccio-della-morte.webp",
     "./revolution.html",
+    "./covers/revolution/la-detenuta-0724.webp",
     "./covers/revolution/l-amicizia-oltre-i-confini.webp",
     "./covers/revolution/voglio-fare-un-gioco-con-te.webp",
     "./covers/revolution/il-caso-dei-piatti-umani.webp",
