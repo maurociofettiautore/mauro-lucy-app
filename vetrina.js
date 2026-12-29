@@ -40,14 +40,14 @@ async function init(){
    const heading=card.querySelector('h3')?.textContent.trim();
    const cover=card.querySelector('img')?.getAttribute('src');
    if(!heading||(!cover?.startsWith('./covers/')&&!(manga&&card.classList.contains('manga'))))continue;
-   if(manga&&!['THRILLER','HORROR','COMIC','FANTASY','ADVENTURE'].includes(heading))continue;
-   const match=library.find(l=>normal(l.dataset.title||'')===normal(heading)||(heading==='JIKININKI'&&normal(l.dataset.title||'').startsWith('jikininki')));
+   if(manga&&!cover?.startsWith('./covers/manga/'))continue;
+   const match=manga?undefined:library.find(l=>normal(l.dataset.title||'')===normal(heading)||(heading==='JIKININKI'&&normal(l.dataset.title||'').startsWith('jikininki')));
    const id=match?.querySelector('.rent-action')?.dataset.book;
    const live=id!==undefined&&/^\d+$/.test(id);
    if(home&&!live)continue;
    const blurb=card.querySelector(manga?'p':'.book-description:last-of-type,dialog p:not([class]),p:not([class])')?.textContent.trim()||'';
    const description=intros[id]||(group==='eris'?'Tra le rovine di New York, chi è sopravvissuto deve imparare a vivere dopo la fine della civiltà.':blurb.length>135?blurb.slice(0,132).replace(/\s+\S*$/,'')+'…':blurb);
-   entries.push({title:match?.querySelector('h3')?.textContent||heading,group,live,id,cover:manga?'./images/manga.png':cover,description,link:live?'./digital-library.html#'+(match.id||'catalogo'):'./'+group+'.html'+(card.id?'#'+card.id:'')});
+   entries.push({title:match?.querySelector('h3')?.textContent||(manga?heading+' – Vol. 01':heading),group,live,id,cover,description,link:live?'./digital-library.html#'+(match.id||'catalogo'):'./'+group+'.html'+(card.id?'#'+card.id:'')});
   }
  });
  entries.sort((a,b)=>(a.id??Infinity)-(b.id??Infinity));
@@ -60,8 +60,8 @@ async function init(){
   $('description').textContent=item.description;
   $('image').src=item.cover;$('image').hidden=false;
   $('action').href=item.link;$('action').textContent=item.live?'Vai al prologo':manga?'Scopri il progetto':'Scopri la collana';
-  $('all').href=home||manga?'./catalogo.html':'./catalogo.html?collana='+key;
-  $('all').textContent=home||manga?'Tutto il catalogo':'Titoli della collana';
+  $('all').href=home?'./catalogo.html':'./catalogo.html?collana='+key;
+  $('all').textContent=home?'Tutto il catalogo':'Titoli della collana';
   $('all').hidden=false;
   $('pos').textContent=(index+1)+' / '+entries.length;
  }

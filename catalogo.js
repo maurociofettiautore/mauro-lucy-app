@@ -34,7 +34,7 @@ for(const [i,doc] of docs.entries()){
   const cover=src?.startsWith('./covers/')?src:null;
   if(!title||(!cover&&i!==1))continue;
   const subtitle=cover?card.querySelector('[alt]')?.getAttribute('alt')?.replace(/^copertina(?: di|:)?\s*/i,''):'';
-  books.push({title,subtitle,cover,group:i,href:worlds[i].href+(card.id?'#'+card.id:'')});
+  books.push({title:worlds[i].href.endsWith('/manga.html')?title+' – Vol. 01':title,subtitle,cover,group:i,href:worlds[i].href+(card.id?'#'+card.id:'')});
  }
 }
 for(const card of library?.querySelectorAll('article[data-title]')||[]){
@@ -42,7 +42,7 @@ for(const card of library?.querySelectorAll('article[data-title]')||[]){
  const id=card.querySelector('.rent-action')?.dataset.book;
  if(!title||!/^\d+$/.test(id))continue;
  const group=groups.findIndex(g=>norm(card.dataset.group).includes(norm(g)));
- let book=books.find(b=>norm(b.title)===norm(title)||(norm(b.title)==='jikininki'&&norm(title).startsWith('jikininki')));
+ let book=books.find(b=>!worlds[b.group]?.href.endsWith('/manga.html')&&(norm(b.title)===norm(title)||(norm(b.title)==='jikininki'&&norm(title).startsWith('jikininki'))));
  if(!book){book={title,group};books.push(book)}
  book.order=Number(id);book.href='./digital-library.html#'+(card.id||'catalogo');
 }

@@ -1,4 +1,4 @@
-const CACHE_NAME = "mauro-lucy-v31";
+const CACHE_NAME = "mauro-lucy-v32";
 
 const FILES = [
     "./",
@@ -83,7 +83,15 @@ const FILES = [
     "./covers/fascicolo/hello-kitty.webp",
     "./eris.html",
     "./covers/eris/inizio-della-fine.webp",
-    "./manga.html"
+    "./manga.html",
+    "./covers/manga/ombra-che-nessuno-vede-vol-01.webp",
+    "./covers/manga/the-keys-of-5th-street-vol-01.webp",
+    "./covers/manga/incontro-di-mauro-e-lucy-vol-01.webp",
+    "./covers/manga/jikininki-vol-01.webp",
+    "./covers/manga/reginetta-vol-01.webp",
+    "./covers/manga/monique-vol-01.webp",
+    "./covers/revolution/nessuno-mi-ha-protetta.webp",
+    "./covers/abyss/kagegami.webp"
 ];
 
 self.addEventListener("install", event => {

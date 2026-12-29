@@ -63,6 +63,14 @@ nav {
     margin: 25px 0;
 }
 
+.manga-covers {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.manga-covers article.world {padding:16px 10px;display:flex;flex-direction:column;justify-content:flex-start;align-items:center;text-align:center;min-width:0}
+.manga-cover {display:block;width:100%;max-width:245px;margin:0 auto 12px}
+.manga-cover img {display:block;width:100%;height:auto;aspect-ratio:2/3;object-fit:contain;border-radius:6px;margin:0}
+.manga-covers h3 {font-size:clamp(15px,2vw,20px);overflow-wrap:anywhere;margin:4px 0}
+.manga-covers .stato {font-size:12px;letter-spacing:.07em;margin:4px 0}
+@media(max-width:650px){.manga-covers{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.manga-covers article.world{padding:10px 8px}main{padding-inline:12px}}
+@media(max-width:319px){.manga-covers{grid-template-columns:1fr}}
 </style>
 </head>
 
@@ -158,7 +166,51 @@ personaggi stravaganti e vita quotidiana.</p>
 
 <h2>Prossime uscite</h2>
 
-<div class="worlds">
+<div class="manga-covers">
+<article class="world manga" id="ombra-che-nessuno-vede-vol-01">
+  <a class="manga-cover" href="./covers/manga/ombra-che-nessuno-vede-vol-01.webp" target="_blank" rel="noopener" aria-label="Apri la copertina di L’ombra che nessuno vede – Volume 01"><img src="./covers/manga/ombra-che-nessuno-vede-vol-01.webp" alt="Copertina di L’ombra che nessuno vede – Volume 01" width="1024" height="1536" loading="lazy" decoding="async"></a>
+  <h3>L’ombra che nessuno vede</h3>
+  <p class="stato">DIVISIONE THRILLER · VOL. 01</p>
+  <p class="stato">PROSSIMAMENTE</p>
+</article>
+
+<article class="world manga" id="the-keys-of-5th-street-vol-01">
+  <a class="manga-cover" href="./covers/manga/the-keys-of-5th-street-vol-01.webp" target="_blank" rel="noopener" aria-label="Apri la copertina di The Keys of 5th Street – Volume 01"><img src="./covers/manga/the-keys-of-5th-street-vol-01.webp" alt="Copertina di The Keys of 5th Street – Volume 01" width="1024" height="1536" loading="lazy" decoding="async"></a>
+  <h3>The Keys of 5th Street</h3>
+  <p class="stato">DIVISIONE THRILLER · VOL. 01</p>
+  <p class="stato">PROSSIMAMENTE</p>
+</article>
+
+<article class="world manga" id="incontro-di-mauro-e-lucy-vol-01">
+  <a class="manga-cover" href="./covers/manga/incontro-di-mauro-e-lucy-vol-01.webp" target="_blank" rel="noopener" aria-label="Apri la copertina di L’incontro di Mauro e Lucy – Volume 01"><img src="./covers/manga/incontro-di-mauro-e-lucy-vol-01.webp" alt="Copertina di L’incontro di Mauro e Lucy – Volume 01" width="1024" height="1536" loading="lazy" decoding="async"></a>
+  <h3>L’incontro di Mauro e Lucy</h3>
+  <p class="stato">DIVISIONE COMIC · VOL. 01</p>
+  <p class="stato">PROSSIMAMENTE</p>
+</article>
+
+<article class="world manga" id="jikininki-vol-01">
+  <a class="manga-cover" href="./covers/manga/jikininki-vol-01.webp" target="_blank" rel="noopener" aria-label="Apri la copertina di JIKININKI – I trenta giorni della fame – Volume 01"><img src="./covers/manga/jikininki-vol-01.webp" alt="Copertina di JIKININKI – I trenta giorni della fame – Volume 01" width="1024" height="1536" loading="lazy" decoding="async"></a>
+  <h3>JIKININKI – I trenta giorni della fame</h3>
+  <p class="stato">DIVISIONE HORROR · VOL. 01</p>
+  <p class="stato">PROSSIMAMENTE</p>
+</article>
+
+<article class="world manga" id="reginetta-vol-01">
+  <a class="manga-cover" href="./covers/manga/reginetta-vol-01.webp" target="_blank" rel="noopener" aria-label="Apri la copertina di I segreti oscuri della reginetta – Volume 01"><img src="./covers/manga/reginetta-vol-01.webp" alt="Copertina di I segreti oscuri della reginetta – Volume 01" width="1024" height="1536" loading="lazy" decoding="async"></a>
+  <h3>I segreti oscuri della reginetta</h3>
+  <p class="stato">DIVISIONE THRILLER · VOL. 01</p>
+  <p class="stato">PROSSIMAMENTE</p>
+</article>
+
+<article class="world manga" id="monique-vol-01">
+  <a class="manga-cover" href="./covers/manga/monique-vol-01.webp" target="_blank" rel="noopener" aria-label="Apri la copertina di MONIQUE – Volume 01"><img src="./covers/manga/monique-vol-01.webp" alt="Copertina di MONIQUE – Volume 01" width="1024" height="1536" loading="lazy" decoding="async"></a>
+  <h3>MONIQUE</h3>
+  <p class="stato">DIVISIONE THRILLER · VOL. 01</p>
+  <p class="stato">PROSSIMAMENTE</p>
+</article>
+</div>
+
+<div class="worlds" style="margin-top:20px">
 
 <article class="world manga">
 
